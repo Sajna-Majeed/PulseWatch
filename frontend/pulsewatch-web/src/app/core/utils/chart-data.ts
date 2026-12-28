@@ -10,24 +10,29 @@ export interface ChartSeries {
 const axisColor = '#8aa0b8';
 const gridColor = 'rgba(125, 211, 252, 0.08)';
 
-export const lineChartOptions: ChartConfiguration<'line'>['options'] = {
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: { mode: 'index', intersect: false },
-  plugins: {
-    legend: { labels: { color: '#dbe7f5' } }
-  },
-  scales: {
-    x: {
-      ticks: { color: axisColor, maxTicksLimit: 8 },
-      grid: { color: gridColor }
+export function lineChartOptions(yTitle: string): ChartConfiguration<'line'>['options'] {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    spanGaps: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { labels: { color: '#dbe7f5' } }
     },
-    y: {
-      ticks: { color: axisColor },
-      grid: { color: gridColor }
+    scales: {
+      x: {
+        title: { display: true, text: 'Time (UTC)', color: axisColor },
+        ticks: { color: axisColor, maxTicksLimit: 8 },
+        grid: { color: gridColor }
+      },
+      y: {
+        title: { display: true, text: yTitle, color: axisColor },
+        ticks: { color: axisColor },
+        grid: { color: gridColor }
+      }
     }
-  }
-};
+  };
+}
 
 export function historyChart(
   points: MetricHistoryPoint[],
@@ -35,42 +40,42 @@ export function historyChart(
   label: string,
   color: string
 ): ChartSeries {
+  const series = withHistoryGaps(points, (point) => point[field]);
   return {
-    labels: points.map((point) => formatLabel(point.bucketTime)),
+    labels: series.labels,
     datasets: [
       {
         label,
-        data: points.map((point) => point[field]),
+        data: series.values,
         borderColor: color,
         backgroundColor: color,
         tension: 0.25,
         pointRadius: 0,
-        borderWidth: 2
+        borderWidth: 2,
+        spanGaps: false
       }
     ]
   };
 }
 
 export function trafficComparisonChart(history: MetricHistoryPoint[], forecasts: ForecastPoint[]): ChartSeries {
-  const labels = [
-    ...history.map((point) => formatLabel(point.bucketTime)),
-    ...forecasts.map((point) => formatLabel(point.forecastTime))
-  ];
-  const historical = history.map((point) => point.requestCount);
-  const predictedPadding = Array(history.length).fill(null);
+  const historical = withHistoryGaps(history, (point) => point.requestCount);
+  const labels = [...historical.labels, ...forecasts.map((point) => formatLabel(point.forecastTime))];
+  const predictedPadding = Array(historical.labels.length).fill(null);
   const historyPadding = Array(forecasts.length).fill(null);
 
   return {
     labels,
     datasets: [
       {
-        label: 'Actual requests',
-        data: [...historical, ...historyPadding],
+        label: 'Historical requests',
+        data: [...historical.values, ...historyPadding],
         borderColor: '#22d3ee',
         backgroundColor: '#22d3ee',
         tension: 0.25,
         pointRadius: 0,
-        borderWidth: 2
+        borderWidth: 2,
+        spanGaps: false
       },
       {
         label: 'Predicted requests',
@@ -80,7 +85,8 @@ export function trafficComparisonChart(history: MetricHistoryPoint[], forecasts:
         borderDash: [6, 4],
         tension: 0.25,
         pointRadius: 0,
-        borderWidth: 2
+        borderWidth: 2,
+        spanGaps: false
       },
       {
         label: 'Lower bound',
@@ -88,7 +94,8 @@ export function trafficComparisonChart(history: MetricHistoryPoint[], forecasts:
         borderColor: 'rgba(251, 191, 36, 0.45)',
         pointRadius: 0,
         borderWidth: 1,
-        tension: 0.25
+        tension: 0.25,
+        spanGaps: false
       },
       {
         label: 'Upper bound',
@@ -96,12 +103,37 @@ export function trafficComparisonChart(history: MetricHistoryPoint[], forecasts:
         borderColor: 'rgba(251, 191, 36, 0.45)',
         pointRadius: 0,
         borderWidth: 1,
-        tension: 0.25
+        tension: 0.25,
+        spanGaps: false
       }
     ]
   };
 }
 
+function withHistoryGaps(
+  points: MetricHistoryPoint[],
+  readValue: (point: MetricHistoryPoint) => number
+): { labels: string[]; values: Array<number | null> } {
+  const labels: string[] = [];
+  const values: Array<number | null> = [];
+
+  points.forEach((point, index) => {
+    if (index > 0) {
+      const previous = new Date(points[index - 1].bucketTime).getTime();
+      const current = new Date(point.bucketTime).getTime();
+      if (current - previous > 60_000) {
+        labels.push('');
+        values.push(null);
+      }
+    }
+
+    labels.push(formatLabel(point.bucketTime));
+    values.push(readValue(point));
+  });
+
+  return { labels, values };
+}
+
 function formatLabel(value: string): string {
-  return new Date(value).toISOString().slice(11, 16);
+  return `${new Date(value).toISOString().slice(5, 16).replace('T', ' ')} UTC`;
 }

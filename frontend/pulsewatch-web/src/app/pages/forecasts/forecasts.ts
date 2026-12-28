@@ -1,8 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { firstValueFrom } from 'rxjs';
 import { Endpoint } from '../../core/models/endpoint';
 import { ForecastEvaluation, ForecastPoint } from '../../core/models/forecast';
@@ -13,25 +10,24 @@ import { MetricService } from '../../core/services/metric.service';
 import { ModelService } from '../../core/services/model.service';
 import { readApiError } from '../../core/utils/api-error';
 import { trafficComparisonChart } from '../../core/utils/chart-data';
-import { formatUtc, rangeFromLookback } from '../../core/utils/date-range';
+import {
+  formatUtc,
+  fromUtcInputValue,
+  rangeFromLookback,
+  toUtcInputValue,
+  validateUtcRange
+} from '../../core/utils/date-range';
+import { FilterBar } from '../../shared/filter-bar/filter-bar';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { StatCard } from '../../shared/stat-card/stat-card';
 import { StatePanel } from '../../shared/state-panel/state-panel';
+import { StatusChip } from '../../shared/status-chip/status-chip';
 import { TrendChart } from '../../shared/trend-chart/trend-chart';
 
 @Component({
   selector: 'app-forecasts',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    FormsModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    PageHeader,
-    StatCard,
-    StatePanel,
-    TrendChart
-  ],
+  imports: [MatButtonModule, FilterBar, PageHeader, StatCard, StatePanel, StatusChip, TrendChart],
   templateUrl: './forecasts.html'
 })
 export class ForecastsPage implements OnInit {
@@ -46,10 +42,13 @@ export class ForecastsPage implements OnInit {
   protected readonly endpoints = signal<Endpoint[]>([]);
   protected readonly endpointId = signal('');
   protected readonly lookbackHours = signal<LookbackHours>(6);
+  protected readonly fromInput = signal('');
+  protected readonly toInput = signal('');
   protected readonly history = signal<MetricHistoryPoint[]>([]);
   protected readonly forecasts = signal<ForecastPoint[]>([]);
   protected readonly evaluation = signal<ForecastEvaluation | null>(null);
   protected readonly jobStatus = signal<string | null>(null);
+  protected readonly chartRevision = signal(0);
   protected readonly formatUtc = formatUtc;
   protected readonly chart = computed(() => trafficComparisonChart(this.history(), this.forecasts()));
   protected readonly rangeLabel = computed(() => {
@@ -61,10 +60,41 @@ export class ForecastsPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.applyLookback(6);
     void this.reload();
   }
 
+  protected applyLookback(hours: LookbackHours): void {
+    this.lookbackHours.set(hours);
+    const range = rangeFromLookback(hours);
+    this.fromInput.set(toUtcInputValue(range.fromUtc));
+    this.toInput.set(toUtcInputValue(range.toUtc));
+  }
+
+  protected selectedEndpointName(): string {
+    return this.endpoints().find((item) => item.id === this.endpointId())?.name ?? '—';
+  }
+
+  protected formatBound(value: number | null): string {
+    return value === null ? '—' : `${value} requests`;
+  }
+
   protected async reload(): Promise<void> {
+    const fromUtc = fromUtcInputValue(this.fromInput());
+    const toUtc = fromUtcInputValue(this.toInput());
+    if (!fromUtc || !toUtc) {
+      this.error.set('Enter a valid UTC start and end time.');
+      this.loading.set(false);
+      return;
+    }
+
+    const rangeError = validateUtcRange(fromUtc, toUtc);
+    if (rangeError) {
+      this.error.set(rangeError);
+      this.loading.set(false);
+      return;
+    }
+
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -79,16 +109,19 @@ export class ForecastsPage implements OnInit {
         return;
       }
 
-      const range = rangeFromLookback(this.lookbackHours());
       const [history, forecasts, evaluation] = await Promise.all([
-        firstValueFrom(this.metricsApi.getHistory({ endpointId: selected, ...range })),
+        firstValueFrom(this.metricsApi.getHistory({ endpointId: selected, fromUtc, toUtc })),
         firstValueFrom(this.forecastsApi.getLatest(selected)),
         firstValueFrom(this.forecastsApi.getEvaluation(selected))
       ]);
       this.history.set(history);
       this.forecasts.set(forecasts);
       this.evaluation.set(evaluation);
+      this.chartRevision.update((value) => value + 1);
     } catch (error) {
+      this.history.set([]);
+      this.forecasts.set([]);
+      this.evaluation.set(null);
       this.error.set(readApiError(error, 'Unable to load forecasts.'));
     } finally {
       this.loading.set(false);

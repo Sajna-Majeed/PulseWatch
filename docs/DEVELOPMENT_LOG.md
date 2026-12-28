@@ -85,3 +85,10 @@ Initialization was already present. This pass inspected the environment, confirm
 - Built the Angular 21 monitoring workspace with dashboard, endpoints, anomalies, forecasts, and model management pages.
 - Used typed services, reactive forms, reusable cards and tables, and environment-based API configuration.
 - Charts distinguish actual request counts from predicted traffic.
+
+## 2026-12-28 — PROMPT 08 dashboard data integration
+
+- Connected dashboard, endpoint details, forecast, anomaly, and model pages to live API responses.
+- Added UTC date filters and endpoint filters, and refreshed charts from the returned series.
+- Displayed timestamps in UTC and metric units, and left missing averages or error rates blank instead of inventing zeros.
+- Broke chart lines across missing historical minutes and labeled historical metrics, model predictions, detected anomalies, and the absence of manual alerts.

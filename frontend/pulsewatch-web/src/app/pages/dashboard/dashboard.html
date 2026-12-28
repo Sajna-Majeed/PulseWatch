@@ -1,54 +1,130 @@
 <app-page-header
   eyebrow="Operations"
   title="Dashboard"
-  description="Live health, traffic, and forecast context for the selected monitoring window."
+  description="Historical metrics, model predictions, and detected anomalies from the PulseWatch API."
 >
   <button mat-stroked-button type="button" (click)="reload()" [disabled]="loading()">Refresh</button>
 </app-page-header>
 
-<div class="filter-row">
-  <mat-form-field appearance="outline">
-    <mat-label>Endpoint</mat-label>
-    <mat-select [ngModel]="endpointId()" (ngModelChange)="endpointId.set($event); reload()">
-      <mat-option value="">All endpoints</mat-option>
-      @for (endpoint of endpoints(); track endpoint.id) {
-        <mat-option [value]="endpoint.id">{{ endpoint.name }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
-  <mat-form-field appearance="outline">
-    <mat-label>Lookback</mat-label>
-    <mat-select [ngModel]="lookbackHours()" (ngModelChange)="lookbackHours.set($event); reload()">
-      <mat-option [value]="1">Last hour</mat-option>
-      <mat-option [value]="6">Last 6 hours</mat-option>
-      <mat-option [value]="24">Last 24 hours</mat-option>
-      <mat-option [value]="168">Last 7 days</mat-option>
-    </mat-select>
-  </mat-form-field>
+<app-filter-bar
+  [endpoints]="endpoints()"
+  [endpointId]="endpointId()"
+  [fromInput]="fromInput()"
+  [toInput]="toInput()"
+  [lookbackHours]="lookbackHours()"
+  (endpointIdChange)="endpointId.set($event)"
+  (fromInputChange)="fromInput.set($event)"
+  (toInputChange)="toInput.set($event)"
+  (lookbackChange)="applyLookback($event)"
+  (apply)="reload()"
+/>
+
+<div class="source-legend">
+  <app-status-chip label="Historical metrics" />
+  <app-status-chip label="Model-generated predictions" />
+  <app-status-chip label="Detected anomalies" />
+  <app-status-chip label="Manual alerts: none configured" />
 </div>
 
-@if (loading() || error()) {
-  <app-state-panel [loading]="loading()" [error]="error()" loadingText="Loading dashboard metrics…">
+@if (loading()) {
+  <app-state-panel [loading]="true" loadingText="Loading dashboard metrics…" />
+} @else if (error()) {
+  <app-state-panel [error]="error()" errorTitle="Unable to load dashboard data">
     <button mat-stroked-button type="button" (click)="reload()">Try again</button>
   </app-state-panel>
+} @else if (endpoints().length === 0) {
+  <app-state-panel [empty]="true" emptyTitle="No endpoints" emptyText="Register an API before dashboard metrics can be collected." />
 } @else if (summary(); as stats) {
+  <p class="source-note muted">Window {{ windowLabel() }}. Values below come from `/api/metrics/summary`.</p>
+
   <div class="stat-grid">
-    <app-stat-card label="Total endpoints" [value]="stats.totalEndpoints" />
-    <app-stat-card label="Active endpoints" [value]="stats.activeEndpoints" />
-    <app-stat-card label="Total requests" [value]="stats.totalRequests" />
-    <app-stat-card label="Average response time" [value]="stats.averageResponseMs + ' ms'" />
-    <app-stat-card label="Error percentage" [value]="stats.errorPercentage + '%'" />
-    <app-stat-card label="Anomaly count" [value]="stats.anomalyCount" />
+    <app-stat-card label="Total endpoints" [value]="stats.totalEndpoints" hint="Registered endpoints" />
+    <app-stat-card label="Active endpoints" [value]="stats.activeEndpoints" hint="Monitoring enabled" />
+    <app-stat-card label="Total requests" [value]="formatCount(stats.totalRequests)" hint="Historical request count" />
+    <app-stat-card label="Average response time" [value]="averageResponse(stats)" hint="Request-weighted, milliseconds" />
+    <app-stat-card label="Error percentage" [value]="errorPercentage(stats)" hint="Errors / requests" />
+    <app-stat-card label="Anomaly count" [value]="stats.anomalyCount" hint="Detected anomalies in this window" />
   </div>
 
+  @if (!hasObservations()) {
+    <app-state-panel
+      [empty]="true"
+      emptyTitle="No historical metrics"
+      emptyText="No metric buckets were returned for the selected endpoint and UTC range."
+    />
+  }
+
   <div class="chart-grid">
-    <app-trend-chart title="API response-time trends" [labels]="responseChart().labels" [datasets]="responseChart().datasets" />
-    <app-trend-chart title="Request-volume trends" [labels]="volumeChart().labels" [datasets]="volumeChart().datasets" />
-    <app-trend-chart title="Error-rate trends" [labels]="errorChart().labels" [datasets]="errorChart().datasets" />
+    <app-trend-chart
+      title="API response-time trends"
+      source="Historical metrics"
+      yAxisLabel="Milliseconds"
+      [labels]="responseChart().labels"
+      [datasets]="responseChart().datasets"
+      [revision]="chartRevision()"
+    />
+    <app-trend-chart
+      title="Request-volume trends"
+      source="Historical metrics"
+      yAxisLabel="Requests"
+      [labels]="volumeChart().labels"
+      [datasets]="volumeChart().datasets"
+      [revision]="chartRevision()"
+    />
+    <app-trend-chart
+      title="Error-rate trends"
+      source="Historical metrics"
+      yAxisLabel="Error rate (%)"
+      [labels]="errorChart().labels"
+      [datasets]="errorChart().datasets"
+      [revision]="chartRevision()"
+    />
     <app-trend-chart
       title="Historical versus predicted traffic"
+      source="Historical metrics and model-generated predictions"
+      yAxisLabel="Requests"
+      [caption]="endpointId()
+        ? 'Solid series are historical request counts. Dashed series are SSA predictions for the selected endpoint.'
+        : 'Select one endpoint to overlay model-generated predictions. All-endpoint history is shown without a forecast.'"
+      [emptyText]="endpointId() ? 'No historical or predicted traffic in this range.' : 'No historical traffic in this range.'"
       [labels]="trafficChart().labels"
       [datasets]="trafficChart().datasets"
+      [revision]="chartRevision()"
     />
   </div>
+
+  <section class="table-card">
+    <p class="eyebrow">Detected anomalies</p>
+    <h2>Recent SSA detections</h2>
+    @if (anomalies().length === 0) {
+      <p class="muted">No detected anomalies were returned for the current filters.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Endpoint</th>
+              <th>Detection time</th>
+              <th>Metric</th>
+              <th>Observed value</th>
+              <th>Anomaly score</th>
+              <th>Severity</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (anomaly of anomalies(); track anomaly.id) {
+              <tr>
+                <td>{{ endpointName(anomaly.endpointId) }}</td>
+                <td>{{ formatUtc(anomaly.detectedAt) }}</td>
+                <td>{{ anomaly.metricName }}</td>
+                <td>{{ formatObservedValue(anomaly.metricName, anomaly.observedValue) }}</td>
+                <td>{{ anomaly.anomalyScore }}</td>
+                <td><app-status-chip [label]="anomaly.severity || 'Unknown'" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
 }

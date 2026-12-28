@@ -51,7 +51,7 @@ describe('Dashboard', () => {
       toUtc: '2026-12-28T06:00:00Z'
     });
     await flushMatch(http, '/api/metrics/history', []);
-    await flush(http, 'http://localhost:5080/api/forecasts/11111111-1111-1111-1111-111111111111', []);
+    await flushMatch(http, '/api/anomalies', []);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -60,6 +60,7 @@ describe('Dashboard', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Total endpoints');
     expect(compiled.textContent).toContain('240');
+    expect(compiled.textContent).toContain('118.4 ms');
     http.verify();
   });
 });

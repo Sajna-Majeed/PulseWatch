@@ -63,8 +63,20 @@ h2,
 .stat-card__hint,
 .state p,
 .chart-card h2,
-.chart-card__empty {
+.chart-card__empty,
+.source-note {
   margin: 0;
+}
+
+.source-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.source-note {
+  margin: 8px 0 16px;
 }
 
 h1 {

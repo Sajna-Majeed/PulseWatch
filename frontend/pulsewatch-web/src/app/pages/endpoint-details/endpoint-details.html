@@ -1,12 +1,11 @@
 <a routerLink="/endpoints" class="muted">Back to endpoints</a>
 
-@if (loading() || error() || !endpoint()) {
-  <app-state-panel
-    [loading]="loading()"
-    [error]="error()"
-    [empty]="!loading() && !error() && !endpoint()"
-    loadingText="Loading endpoint details…"
-  />
+@if (loading() && !endpoint()) {
+  <app-state-panel [loading]="true" loadingText="Loading endpoint details…" />
+} @else if (error() && !endpoint()) {
+  <app-state-panel [error]="error()" />
+} @else if (!endpoint()) {
+  <app-state-panel [empty]="true" emptyTitle="Endpoint not found" emptyText="The requested endpoint is not available." />
 } @else if (endpoint(); as item) {
   <app-page-header eyebrow="Endpoint" [title]="item.name" [description]="item.baseUrl">
     <app-status-chip [label]="item.isActive ? 'Active' : 'Inactive'" />
@@ -21,51 +20,93 @@
     <p class="muted">Updated {{ formatUtc(item.updatedAt) }}</p>
   </section>
 
-  @if (summary(); as stats) {
-    <div class="stat-grid">
-      <app-stat-card label="Requests" [value]="stats.totalRequests" />
-      <app-stat-card label="Average response" [value]="stats.averageResponseMs + ' ms'" />
-      <app-stat-card label="Error percentage" [value]="stats.errorPercentage + '%'" />
-      <app-stat-card label="Anomalies" [value]="stats.anomalyCount" />
-    </div>
+  <app-filter-bar
+    [fromInput]="fromInput()"
+    [toInput]="toInput()"
+    [lookbackHours]="lookbackHours()"
+    [showEndpoint]="false"
+    (fromInputChange)="fromInput.set($event)"
+    (toInputChange)="toInput.set($event)"
+    (lookbackChange)="applyLookback($event)"
+    (apply)="reload()"
+  />
+
+  @if (error()) {
+    <app-state-panel [error]="error()" />
   }
 
-  <div class="chart-grid">
-    <app-trend-chart title="Response time" [labels]="responseChart().labels" [datasets]="responseChart().datasets" />
-    <app-trend-chart title="Request volume" [labels]="volumeChart().labels" [datasets]="volumeChart().datasets" />
-  </div>
-
-  <section class="table-card">
-    <h2>Recent anomalies</h2>
-    @if (anomalies().length === 0) {
-      <p class="muted">No anomalies recorded for this endpoint.</p>
-    } @else {
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Detected</th>
-              <th>Metric</th>
-              <th>Value</th>
-              <th>Score</th>
-              <th>Severity</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (anomaly of anomalies(); track anomaly.id) {
-              <tr>
-                <td>{{ formatUtc(anomaly.detectedAt) }}</td>
-                <td>{{ anomaly.metricName }}</td>
-                <td>{{ anomaly.observedValue }}</td>
-                <td>{{ anomaly.anomalyScore }}</td>
-                <td><app-status-chip [label]="anomaly.severity || 'Unknown'" /></td>
-              </tr>
-            }
-          </tbody>
-        </table>
+  @if (loading()) {
+    <app-state-panel [loading]="true" loadingText="Refreshing endpoint metrics…" />
+  } @else {
+    @if (summary(); as stats) {
+      <div class="stat-grid">
+        <app-stat-card label="Requests" [value]="stats.totalRequests" hint="Historical request count" />
+        <app-stat-card label="Average response" [value]="averageResponse(stats)" hint="Milliseconds" />
+        <app-stat-card label="Error percentage" [value]="errorPercentage(stats)" />
+        <app-stat-card label="Anomalies" [value]="stats.anomalyCount" hint="Detected anomalies" />
       </div>
     }
-  </section>
+
+    @if (!hasObservations()) {
+      <app-state-panel
+        [empty]="true"
+        emptyTitle="No historical metrics"
+        emptyText="No metric buckets were returned for this endpoint and UTC range."
+      />
+    }
+
+    <div class="chart-grid">
+      <app-trend-chart
+        title="Response time"
+        source="Historical metrics"
+        yAxisLabel="Milliseconds"
+        [labels]="responseChart().labels"
+        [datasets]="responseChart().datasets"
+        [revision]="chartRevision()"
+      />
+      <app-trend-chart
+        title="Request volume"
+        source="Historical metrics"
+        yAxisLabel="Requests"
+        [labels]="volumeChart().labels"
+        [datasets]="volumeChart().datasets"
+        [revision]="chartRevision()"
+      />
+    </div>
+
+    <section class="table-card">
+      <p class="eyebrow">Detected anomalies</p>
+      <h2>Recent anomalies</h2>
+      @if (anomalies().length === 0) {
+        <p class="muted">No anomalies recorded for this endpoint in the selected range.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Detected</th>
+                <th>Metric</th>
+                <th>Value</th>
+                <th>Score</th>
+                <th>Severity</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (anomaly of anomalies(); track anomaly.id) {
+                <tr>
+                  <td>{{ formatUtc(anomaly.detectedAt) }}</td>
+                  <td>{{ anomaly.metricName }}</td>
+                  <td>{{ formatObservedValue(anomaly.metricName, anomaly.observedValue) }}</td>
+                  <td>{{ anomaly.anomalyScore }}</td>
+                  <td><app-status-chip [label]="anomaly.severity || 'Unknown'" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
 
   <section class="table-card">
     <h2>Models</h2>

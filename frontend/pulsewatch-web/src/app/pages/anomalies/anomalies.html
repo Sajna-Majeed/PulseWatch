@@ -1,7 +1,7 @@
 <app-page-header
   eyebrow="Detection"
   title="Anomaly history"
-  description="SSA response-time spikes recorded by PulseWatch. Scores are not failure probabilities."
+  description="Detected SSA anomalies from the API. Scores are not failure probabilities. Manual alerts are not configured."
 />
 
 <form class="filter-row" [formGroup]="filters" (ngSubmit)="reload()">
@@ -33,11 +33,11 @@
     </mat-select>
   </mat-form-field>
   <mat-form-field appearance="outline">
-    <mat-label>From</mat-label>
+    <mat-label>From (UTC)</mat-label>
     <input matInput type="datetime-local" formControlName="fromUtc" />
   </mat-form-field>
   <mat-form-field appearance="outline">
-    <mat-label>To</mat-label>
+    <mat-label>To (UTC)</mat-label>
     <input matInput type="datetime-local" formControlName="toUtc" />
   </mat-form-field>
   <button mat-stroked-button type="submit">Filter</button>
@@ -67,7 +67,7 @@
               <td>{{ endpointName(anomaly.endpointId) }}</td>
               <td>{{ formatUtc(anomaly.detectedAt) }}</td>
               <td>{{ anomaly.metricName }}</td>
-              <td>{{ anomaly.observedValue }}</td>
+              <td>{{ formatObservedValue(anomaly.metricName, anomaly.observedValue) }}</td>
               <td>{{ anomaly.anomalyScore }}</td>
               <td><app-status-chip [label]="anomaly.severity || 'Unknown'" /></td>
             </tr>

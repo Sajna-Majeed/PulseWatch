@@ -58,6 +58,7 @@ API / Worker
 - **SQL Server** stores endpoints, metric buckets, model runs, anomalies, and forecasts.
 - **Angular** consumes the REST API from `http://localhost:4200`.
 - The dashboard reads metrics, anomalies, forecasts, and model history through typed Angular services.
+- Dashboard charts use the selected UTC window and endpoint, omit missing minutes, and label historical metrics separately from model predictions and detected anomalies.
 
 ## Cross-cutting concerns
 

@@ -10,7 +10,8 @@ import { Endpoint } from '../../core/models/endpoint';
 import { AnomalyService } from '../../core/services/anomaly.service';
 import { EndpointService } from '../../core/services/endpoint.service';
 import { readApiError } from '../../core/utils/api-error';
-import { formatUtc } from '../../core/utils/date-range';
+import { formatUtc, fromUtcInputValue } from '../../core/utils/date-range';
+import { formatObservedValue } from '../../core/utils/metric-display';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { StatePanel } from '../../shared/state-panel/state-panel';
 import { StatusChip } from '../../shared/status-chip/status-chip';
@@ -43,6 +44,7 @@ export class AnomaliesPage implements OnInit {
   protected readonly metrics = ANOMALY_METRICS;
   protected readonly severities = ANOMALY_SEVERITIES;
   protected readonly formatUtc = formatUtc;
+  protected readonly formatObservedValue = formatObservedValue;
 
   protected readonly filters = this.formBuilder.nonNullable.group({
     endpointId: [''],
@@ -74,8 +76,8 @@ export class AnomaliesPage implements OnInit {
           endpointId: value.endpointId || undefined,
           metric: value.metric || undefined,
           severity: value.severity || undefined,
-          fromUtc: value.fromUtc ? new Date(value.fromUtc).toISOString() : undefined,
-          toUtc: value.toUtc ? new Date(value.toUtc).toISOString() : undefined,
+          fromUtc: value.fromUtc ? fromUtcInputValue(value.fromUtc) ?? undefined : undefined,
+          toUtc: value.toUtc ? fromUtcInputValue(value.toUtc) ?? undefined : undefined,
           take: 200
         })
       );

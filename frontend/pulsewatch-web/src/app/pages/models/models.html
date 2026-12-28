@@ -4,6 +4,18 @@
   description="Review versions, evaluation metrics, and start background training jobs."
 />
 
+<div class="filter-row">
+  <mat-form-field appearance="outline">
+    <mat-label>Filter by endpoint</mat-label>
+    <mat-select [value]="filterEndpointId()" (selectionChange)="filterEndpointId.set($event.value); reload()">
+      <mat-option value="">All endpoints</mat-option>
+      @for (endpoint of endpoints(); track endpoint.id) {
+        <mat-option [value]="endpoint.id">{{ endpoint.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
 <form class="filter-row" [formGroup]="trainForm" (ngSubmit)="train()">
   <mat-form-field appearance="outline">
     <mat-label>Endpoint</mat-label>

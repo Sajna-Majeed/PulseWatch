@@ -45,6 +45,7 @@ export class ModelsPage implements OnInit {
   protected readonly modelTypes = MODEL_TYPES;
   protected readonly formatUtc = formatUtc;
 
+  protected readonly filterEndpointId = signal('');
   protected readonly trainForm = this.formBuilder.nonNullable.group({
     endpointId: ['', Validators.required],
     modelType: ['TrafficForecast', Validators.required]
@@ -83,7 +84,7 @@ export class ModelsPage implements OnInit {
     try {
       const [endpoints, models] = await Promise.all([
         firstValueFrom(this.endpointsApi.listAll()),
-        firstValueFrom(this.modelsApi.list())
+        firstValueFrom(this.modelsApi.list(undefined, this.filterEndpointId() || undefined))
       ]);
       this.endpoints.set(endpoints);
       this.names.set(this.endpointsApi.namesById(endpoints));
