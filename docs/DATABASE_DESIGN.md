@@ -97,7 +97,7 @@ One aggregated observation per endpoint per minute. `UQ_MetricBucket_Endpoint_Bu
 
 ### ModelRun
 
-Training history and evaluation metadata. `ModelPath` is an internal storage location and must never be returned by public API responses.
+Training history and evaluation metadata. `Status` moves from Pending to Training, then Succeeded or Failed. `IsActive` is true for at most one completed model per endpoint and model type. `ModelPath` is an internal storage location and must never be returned by public API responses.
 
 ### AnomalyEvent
 

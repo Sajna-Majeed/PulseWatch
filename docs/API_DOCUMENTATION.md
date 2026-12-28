@@ -82,15 +82,36 @@ Apply `database/migrations/002_prompt04_anomaly_model_version.sql` before using 
 
 | Method | Route | Success |
 | --- | --- | --- |
-| POST | `/api/forecasts/train/{endpointId}` | 200 OK |
+| POST | `/api/forecasts/train/{endpointId}` | 202 Accepted |
 | GET | `/api/forecasts/{endpointId}` | 200 OK |
 | GET | `/api/forecasts/{endpointId}/evaluation` | 200 OK |
 
-`POST /api/forecasts/train/{endpointId}` loads historical request counts, evaluates SSA forecasting on a chronological holdout, trains on the contiguous series, saves the model artifact, and stores 30 one-minute forecasts. The response includes forecasts, prediction intervals when enabled, and evaluation metrics. It does not include the model file path.
+`POST /api/forecasts/train/{endpointId}` accepts a background training job and returns `202 Accepted`. The worker or API training processor runs SSA forecasting, saves the model artifact, and stores the 30 one-minute forecasts. Poll `GET /api/models/jobs/{jobId}` for status.
 
 `GET /api/forecasts/{endpointId}` returns the latest stored forecast. `GET /api/forecasts/{endpointId}/evaluation` returns MAE, RMSE, MAPE when defined, and the recent-average baseline metrics.
 
-Metric query and remaining model-management routes will be added with their modules.
+### Model management
+
+| Method | Route | Success |
+| --- | --- | --- |
+| POST | `/api/models/train` | 202 Accepted |
+| GET | `/api/models/jobs/{jobId}` | 200 OK |
+| GET | `/api/models?modelType=&endpointId=` | 200 OK |
+| GET | `/api/models/{modelRunId}` | 200 OK |
+| GET | `/api/models/{modelRunId}/evaluation` | 200 OK |
+
+`POST /api/models/train` body:
+
+```json
+{
+  "endpointId": "00000000-0000-0000-0000-000000000000",
+  "modelType": "TrafficForecast"
+}
+```
+
+`modelType` is `ResponseTimeAnomaly` or `TrafficForecast`. The request creates a pending model version and returns immediately. A background processor claims the job, trains it, and activates it only after the versioned artifact can be loaded. Failed or incomplete jobs stay inactive, so the previous active model remains in use. Responses include version, status, timestamps, dataset size, and evaluation data. They omit artifact paths.
+
+Metric query routes will be added with their module.
 
 ## Telemetry simulation
 

@@ -8,6 +8,7 @@ using PulseWatch.Application.Contracts.Anomalies;
 using PulseWatch.Application.Options;
 using PulseWatch.Domain.Entities;
 using PulseWatch.Domain.Enums;
+using PulseWatch.Domain.Models;
 using PulseWatch.Domain.Telemetry;
 
 namespace PulseWatch.Application.Services;
@@ -44,9 +45,31 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
         _logger = logger;
     }
 
-    public async Task<AnomalyDetectionRunDto> DetectResponseTimeAsync(
+    public Task<AnomalyDetectionRunDto> DetectResponseTimeAsync(
         Guid endpointId,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(endpointId, queuedRun: null, forceRetrain: false, cancellationToken);
+
+    public async Task<AnomalyDetectionRunDto> RetrainQueuedAsync(
+        Guid modelRunId,
         CancellationToken cancellationToken = default)
+    {
+        var queuedRun = await _modelRuns.GetByIdAsync(modelRunId, cancellationToken)
+            ?? throw new NotFoundException("The training job was not found.");
+
+        if (queuedRun.EndpointId is null || queuedRun.ModelType != ModelTypes.ResponseTimeAnomaly)
+        {
+            throw new ValidationException(["The training job is not a response-time anomaly job."]);
+        }
+
+        return await ExecuteAsync(queuedRun.EndpointId.Value, queuedRun, forceRetrain: true, cancellationToken);
+    }
+
+    private async Task<AnomalyDetectionRunDto> ExecuteAsync(
+        Guid endpointId,
+        ModelRun? queuedRun,
+        bool forceRetrain,
+        CancellationToken cancellationToken)
     {
         var endpoint = await _endpoints.GetByIdAsync(endpointId, cancellationToken)
             ?? throw new NotFoundException("The endpoint was not found.");
@@ -96,7 +119,7 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
             lastProcessed = TryReadLastObservation(active.EvaluationMetrics);
         }
 
-        var continuing = existingState is not null && lastProcessed is not null;
+        var continuing = !forceRetrain && existingState is not null && lastProcessed is not null;
         var scoringPoints = continuing
             ? chronological.Where(point => point.TimestampUtc > lastProcessed!.Value).ToList()
             : chronological;
@@ -107,8 +130,9 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
         }
 
         var startedAt = DateTime.UtcNow;
-        var version = await _modelRuns.GetNextVersionAsync(ModelTypes.ResponseTimeAnomaly, endpoint.Id, cancellationToken);
-        var modelRun = new ModelRun
+        var version = queuedRun?.ModelVersion
+            ?? await _modelRuns.GetNextVersionAsync(ModelTypes.ResponseTimeAnomaly, endpoint.Id, cancellationToken);
+        var modelRun = queuedRun ?? new ModelRun
         {
             Id = Guid.NewGuid(),
             ModelType = ModelTypes.ResponseTimeAnomaly,
@@ -121,7 +145,10 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
             EvaluationMetrics = JsonSerializer.Serialize(_options)
         };
 
-        await _modelRuns.InsertAsync(modelRun, cancellationToken);
+        if (queuedRun is null)
+        {
+            await _modelRuns.InsertAsync(modelRun, cancellationToken);
+        }
 
         try
         {
@@ -140,6 +167,7 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
 
             await _artifacts.SaveAsync(modelPath, modelArtifact, cancellationToken);
             await _artifacts.SaveAsync(statePath, output.StateArtifact, cancellationToken);
+            await EnsureArtifactCanActivateAsync(statePath, cancellationToken);
 
             var anomalyCount = 0;
             foreach (var result in output.Results.Where(item => item.IsAnomaly))
@@ -168,13 +196,15 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
                 anomalyCount++;
             }
 
-            await _modelRuns.DeactivateActiveAsync(ModelTypes.ResponseTimeAnomaly, endpoint.Id, cancellationToken);
-
             modelRun.ModelPath = statePath;
             modelRun.TrainingCompletedAt = DateTime.UtcNow;
             modelRun.TrainingRecordCount = output.TrainingRecordCount == 0 ? chronological.Count : output.TrainingRecordCount;
             modelRun.Status = ModelRunStatuses.Succeeded;
-            modelRun.IsActive = true;
+            if (!ModelActivationRules.CanActivate(modelRun, artifactExists: true))
+            {
+                throw new InvalidOperationException("The trained response-time model is incomplete and cannot become active.");
+            }
+
             modelRun.EvaluationMetrics = JsonSerializer.Serialize(new
             {
                 configuration = _options,
@@ -183,6 +213,8 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
                 gapCount = segments.Sum(segment => segment.GapCountBefore),
                 anomalyCount
             });
+            await _modelRuns.DeactivateActiveAsync(ModelTypes.ResponseTimeAnomaly, endpoint.Id, cancellationToken);
+            modelRun.IsActive = true;
             await _modelRuns.UpdateAsync(modelRun, cancellationToken);
 
             _logger.LogInformation(
@@ -199,6 +231,7 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
             modelRun.Status = ModelRunStatuses.Failed;
             modelRun.TrainingCompletedAt = DateTime.UtcNow;
             modelRun.IsActive = false;
+            modelRun.EvaluationMetrics = JsonSerializer.Serialize(new { error = ex.Message });
             await _modelRuns.UpdateAsync(modelRun, cancellationToken);
             _logger.LogError(ex, "Response-time detection failed for endpoint {EndpointId}", endpoint.Id);
             throw;
@@ -224,6 +257,15 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
             ModelVersion = row.ModelVersion,
             Status = row.Status
         }).ToList();
+    }
+
+    private async Task EnsureArtifactCanActivateAsync(string relativePath, CancellationToken cancellationToken)
+    {
+        var artifact = await _artifacts.LoadAsync(relativePath, cancellationToken);
+        if (artifact is null || artifact.Length == 0 || !await _artifacts.ExistsAsync(relativePath, cancellationToken))
+        {
+            throw new InvalidOperationException("The trained model artifact is missing and cannot become active.");
+        }
     }
 
     private string ResolveSeverity(double pValue)

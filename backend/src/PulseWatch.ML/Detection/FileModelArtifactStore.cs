@@ -41,6 +41,12 @@ public sealed class FileModelArtifactStore : IModelArtifactStore
         return await File.ReadAllBytesAsync(fullPath, cancellationToken);
     }
 
+    public Task<bool> ExistsAsync(string relativePath, CancellationToken cancellationToken = default)
+    {
+        var fullPath = Resolve(relativePath);
+        return Task.FromResult(File.Exists(fullPath) && new FileInfo(fullPath).Length > 0);
+    }
+
     private string Resolve(string relativePath)
     {
         var root = _rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)

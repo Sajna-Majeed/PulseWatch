@@ -232,6 +232,12 @@ Measured results from the deterministic ML tests on 2026-12-28, using 180 one-mi
 
 The clean seasonal series is easy for SSA. The noisy series is not: on that run the recent-average baseline had lower error than SSA. Those figures describe these synthetic runs only. They are not a production accuracy claim.
 
+## Model management
+
+Training starts as a `Pending` model run. A background processor claims the run, sets it to `Training`, and runs the matching SSA trainer. The run becomes active only when status is `Succeeded`, training timestamps and dataset size are recorded, and the versioned artifact can be loaded. Failed jobs store an error message and leave the previous active model in place.
+
+Artifact files use versioned relative names such as `traffic-forecast/{endpointId}/v{version}/model.zip` and stay under the configured model storage root.
+
 ## Current status
 
-Response-time SSA spike detection and traffic SSA forecasting are implemented. Traffic anomaly detection is a later module.
+Response-time SSA spike detection, traffic SSA forecasting, and background model management are implemented. Traffic anomaly detection is a later module.

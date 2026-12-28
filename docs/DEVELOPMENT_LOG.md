@@ -70,3 +70,11 @@ Initialization was already present. This pass inspected the environment, confirm
 - Persisted model artifacts, model-run evaluation metrics, and SQL Server forecast rows.
 - Added training, forecast retrieval, and evaluation APIs.
 - Traffic anomaly detection was not implemented.
+
+## 2026-12-28 — PROMPT 06 model management
+
+- Added model version history, job status, timestamps, dataset size, and evaluation APIs.
+- Moved training to a SQL-backed background queue so HTTP requests return before training finishes.
+- Kept one active model per endpoint and model type, and blocked incomplete or failed runs from activation.
+- Stored artifacts under versioned filenames and kept those paths out of public responses.
+- Added lifecycle and failure tests.

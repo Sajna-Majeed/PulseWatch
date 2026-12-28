@@ -8,6 +8,7 @@ using PulseWatch.Application.Contracts.Forecasts;
 using PulseWatch.Application.Options;
 using PulseWatch.Domain.Entities;
 using PulseWatch.Domain.Enums;
+using PulseWatch.Domain.Models;
 using PulseWatch.Domain.Telemetry;
 
 namespace PulseWatch.Application.Services;
@@ -43,9 +44,30 @@ public sealed class TrafficForecastService : ITrafficForecastService
         _logger = logger;
     }
 
-    public async Task<TrafficForecastRunDto> TrainAndForecastAsync(
+    public Task<TrafficForecastRunDto> TrainAndForecastAsync(
         Guid endpointId,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(endpointId, queuedRun: null, cancellationToken);
+
+    public async Task<TrafficForecastRunDto> TrainQueuedAsync(
+        Guid modelRunId,
         CancellationToken cancellationToken = default)
+    {
+        var queuedRun = await _modelRuns.GetByIdAsync(modelRunId, cancellationToken)
+            ?? throw new NotFoundException("The training job was not found.");
+
+        if (queuedRun.EndpointId is null || queuedRun.ModelType != ModelTypes.TrafficForecast)
+        {
+            throw new ValidationException(["The training job is not a traffic forecasting job."]);
+        }
+
+        return await ExecuteAsync(queuedRun.EndpointId.Value, queuedRun, cancellationToken);
+    }
+
+    private async Task<TrafficForecastRunDto> ExecuteAsync(
+        Guid endpointId,
+        ModelRun? queuedRun,
+        CancellationToken cancellationToken)
     {
         var endpoint = await _endpoints.GetByIdAsync(endpointId, cancellationToken)
             ?? throw new NotFoundException("The endpoint was not found.");
@@ -87,8 +109,9 @@ public sealed class TrafficForecastService : ITrafficForecastService
             .ToList();
 
         var startedAt = DateTime.UtcNow;
-        var version = await _modelRuns.GetNextVersionAsync(ModelTypes.TrafficForecast, endpoint.Id, cancellationToken);
-        var modelRun = new ModelRun
+        var version = queuedRun?.ModelVersion
+            ?? await _modelRuns.GetNextVersionAsync(ModelTypes.TrafficForecast, endpoint.Id, cancellationToken);
+        var modelRun = queuedRun ?? new ModelRun
         {
             Id = Guid.NewGuid(),
             ModelType = ModelTypes.TrafficForecast,
@@ -101,7 +124,10 @@ public sealed class TrafficForecastService : ITrafficForecastService
             EvaluationMetrics = JsonSerializer.Serialize(_options)
         };
 
-        await _modelRuns.InsertAsync(modelRun, cancellationToken);
+        if (queuedRun is null)
+        {
+            await _modelRuns.InsertAsync(modelRun, cancellationToken);
+        }
 
         try
         {
@@ -109,6 +135,11 @@ public sealed class TrafficForecastService : ITrafficForecastService
             var production = _forecaster.TrainAndForecast(chronological, _options, _options.Horizon);
             var modelPath = _artifacts.GetForecastModelPath(endpoint.Id, version);
             await _artifacts.SaveAsync(modelPath, production.ModelArtifact, cancellationToken);
+            var savedArtifact = await _artifacts.LoadAsync(modelPath, cancellationToken);
+            if (savedArtifact is null || savedArtifact.Length == 0 || !await _artifacts.ExistsAsync(modelPath, cancellationToken))
+            {
+                throw new InvalidOperationException("The trained forecast model artifact is missing and cannot become active.");
+            }
 
             var lastObservation = chronological[^1].TimestampUtc;
             var createdAt = DateTime.UtcNow;
@@ -124,13 +155,16 @@ public sealed class TrafficForecastService : ITrafficForecastService
             }).ToList();
 
             await _forecasts.InsertManyAsync(forecastRows, cancellationToken);
-            await _modelRuns.DeactivateActiveAsync(ModelTypes.TrafficForecast, endpoint.Id, cancellationToken);
 
             modelRun.ModelPath = modelPath;
             modelRun.TrainingCompletedAt = DateTime.UtcNow;
             modelRun.TrainingRecordCount = production.TrainingRecordCount;
             modelRun.Status = ModelRunStatuses.Succeeded;
-            modelRun.IsActive = true;
+            if (!ModelActivationRules.CanActivate(modelRun, artifactExists: true))
+            {
+                throw new InvalidOperationException("The trained forecast model is incomplete and cannot become active.");
+            }
+
             modelRun.EvaluationMetrics = JsonSerializer.Serialize(new
             {
                 configuration = _options,
@@ -139,6 +173,8 @@ public sealed class TrafficForecastService : ITrafficForecastService
                 gapCount = segments.Sum(segment => segment.GapCountBefore),
                 evaluation
             });
+            await _modelRuns.DeactivateActiveAsync(ModelTypes.TrafficForecast, endpoint.Id, cancellationToken);
+            modelRun.IsActive = true;
             await _modelRuns.UpdateAsync(modelRun, cancellationToken);
 
             _logger.LogInformation(
@@ -170,6 +206,7 @@ public sealed class TrafficForecastService : ITrafficForecastService
             modelRun.Status = ModelRunStatuses.Failed;
             modelRun.TrainingCompletedAt = DateTime.UtcNow;
             modelRun.IsActive = false;
+            modelRun.EvaluationMetrics = JsonSerializer.Serialize(new { error = ex.Message });
             await _modelRuns.UpdateAsync(modelRun, cancellationToken);
             _logger.LogError(ex, "Traffic forecasting failed for endpoint {EndpointId}", endpoint.Id);
             throw;

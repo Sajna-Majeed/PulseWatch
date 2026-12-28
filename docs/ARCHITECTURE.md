@@ -54,7 +54,7 @@ API / Worker
 ## Runtime composition
 
 - **API** hosts REST endpoints, Swagger, Serilog, CORS, and health checks.
-- **Worker** is a separate process for telemetry simulation and later ML processing.
+- **Worker** is a separate process for telemetry simulation and background ML training.
 - **SQL Server** stores endpoints, metric buckets, model runs, anomalies, and forecasts.
 - **Angular** consumes the REST API from `http://localhost:4200`.
 
@@ -73,3 +73,5 @@ API / Worker
 - Response-time anomaly detection uses ML.NET SSA spike detection behind an application interface
 - Traffic forecasting uses ML.NET SSA forecasting behind an application interface
 - Model artifacts stay outside the public web root and public responses omit their paths
+- Training jobs are stored as pending model runs and processed in the background
+- A model becomes active only after training succeeds and its versioned artifact can be loaded

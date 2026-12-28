@@ -157,6 +157,9 @@ public sealed class TrafficForecastServiceTests
 
         public Task<byte[]?> LoadAsync(string relativePath, CancellationToken cancellationToken = default) =>
             Task.FromResult(Saved.TryGetValue(relativePath, out var content) ? content : null);
+
+        public Task<bool> ExistsAsync(string relativePath, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Saved.TryGetValue(relativePath, out var content) && content.Length > 0);
     }
 
     private sealed class FakeEndpointRepository(MonitoredEndpoint endpoint) : IMonitoredEndpointRepository
@@ -217,6 +220,9 @@ public sealed class TrafficForecastServiceTests
         public Task<IReadOnlyList<ModelRun>> ListAsync(string? modelType, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ModelRun>>(Items);
 
+        public Task<IReadOnlyList<ModelRun>> ListAsync(string? modelType, Guid? endpointId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ModelRun>>(Items);
+
         public Task InsertAsync(ModelRun modelRun, CancellationToken cancellationToken = default)
         {
             Items.Add(modelRun);
@@ -236,6 +242,25 @@ public sealed class TrafficForecastServiceTests
             }
 
             return Task.CompletedTask;
+        }
+
+        public Task<bool> HasOpenJobAsync(string modelType, Guid endpointId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Any(item =>
+                item.ModelType == modelType
+                && item.EndpointId == endpointId
+                && (item.Status == ModelRunStatuses.Pending || item.Status == ModelRunStatuses.Training)));
+
+        public Task<ModelRun?> TryClaimNextPendingAsync(CancellationToken cancellationToken = default)
+        {
+            var job = Items.FirstOrDefault(item => item.Status == ModelRunStatuses.Pending);
+            if (job is null)
+            {
+                return Task.FromResult<ModelRun?>(null);
+            }
+
+            job.Status = ModelRunStatuses.Training;
+            job.IsActive = false;
+            return Task.FromResult<ModelRun?>(job);
         }
     }
 

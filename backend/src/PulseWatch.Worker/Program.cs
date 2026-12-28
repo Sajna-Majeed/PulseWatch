@@ -25,6 +25,7 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddMachineLearning(builder.Configuration);
     builder.Services.AddHostedService<Worker>();
+    builder.Services.AddHostedService<ModelTrainingHostedService>();
 
     var host = builder.Build();
     host.Run();

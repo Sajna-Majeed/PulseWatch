@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Mvc;
 using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Common;
 using PulseWatch.Application.Contracts.Forecasts;
+using PulseWatch.Application.Contracts.Models;
+using PulseWatch.Domain.Enums;
 
 namespace PulseWatch.API.Controllers;
 
@@ -10,22 +12,33 @@ namespace PulseWatch.API.Controllers;
 public sealed class ForecastsController : ControllerBase
 {
     private readonly ITrafficForecastService _forecastService;
+    private readonly IModelManagementService _modelManagementService;
 
-    public ForecastsController(ITrafficForecastService forecastService)
+    public ForecastsController(
+        ITrafficForecastService forecastService,
+        IModelManagementService modelManagementService)
     {
         _forecastService = forecastService;
+        _modelManagementService = modelManagementService;
     }
 
     [HttpPost("train/{endpointId:guid}")]
-    [ProducesResponseType(typeof(ApiResponse<TrafficForecastRunDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<ModelRunDto>), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ApiResponse<TrafficForecastRunDto>>> Train(
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<ModelRunDto>>> Train(
         Guid endpointId,
         CancellationToken cancellationToken)
     {
-        var result = await _forecastService.TrainAndForecastAsync(endpointId, cancellationToken);
-        return Ok(ApiResponse<TrafficForecastRunDto>.Ok(result, "Traffic forecasting completed."));
+        var job = await _modelManagementService.StartTrainingJobAsync(
+            new StartTrainingJobRequest
+            {
+                EndpointId = endpointId,
+                ModelType = ModelTypes.TrafficForecast
+            },
+            cancellationToken);
+        return Accepted(ApiResponse<ModelRunDto>.Ok(job, "Training job accepted."));
     }
 
     [HttpGet("{endpointId:guid}")]

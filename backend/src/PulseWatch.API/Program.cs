@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using PulseWatch.API;
 using PulseWatch.API.Middleware;
 using PulseWatch.Application;
 using PulseWatch.Application.Common;
@@ -65,6 +66,7 @@ try
     builder.Services.AddApplication(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddMachineLearning(builder.Configuration);
+    builder.Services.AddHostedService<ModelTrainingHostedService>();
 
     var app = builder.Build();
 
