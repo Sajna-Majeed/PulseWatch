@@ -1,0 +1,48 @@
+<div class="shell" [class.shell--handset]="isHandset()">
+  <mat-sidenav-container class="shell__container">
+    <mat-sidenav
+      class="shell__nav"
+      [mode]="isHandset() ? 'over' : 'side'"
+      [opened]="!isHandset()"
+      #sidenav
+    >
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true"></span>
+        <div>
+          <p class="brand__name">PulseWatch</p>
+          <p class="brand__tag">API observability</p>
+        </div>
+      </div>
+
+      <mat-nav-list>
+        @for (item of navItems; track item.path) {
+          <a
+            mat-list-item
+            [routerLink]="item.path"
+            routerLinkActive="is-active"
+            [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+            (click)="isHandset() && sidenav.close()"
+          >
+            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+            <span matListItemTitle>{{ item.label }}</span>
+          </a>
+        }
+      </mat-nav-list>
+    </mat-sidenav>
+
+    <mat-sidenav-content>
+      <mat-toolbar class="shell__toolbar">
+        @if (isHandset()) {
+          <button mat-icon-button type="button" aria-label="Open navigation" (click)="sidenav.toggle()">
+            <mat-icon>menu</mat-icon>
+          </button>
+        }
+        <span class="shell__toolbar-title">Monitoring workspace</span>
+      </mat-toolbar>
+
+      <main class="shell__content">
+        <router-outlet />
+      </main>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
+</div>

@@ -1,0 +1,33 @@
+# Development log
+
+## 2026-12-28 — Foundation
+
+### Inspected
+
+- Existing folders `PulseWatch-API`, `PulseWatch-Db`, and `PulseWatch-UI` contained no application source.
+- `PulseWatch-API` is an empty Git repository with remote `Sajna-Majeed/PulseWatch-API`.
+- Installed toolchain: .NET SDK 10.0.300, Node.js 24.11.1, Angular CLI 21.2.0, SQL Server 2022 on `localhost`, SQL Server 2025 Express on `localhost\SQLEXPRESS`, and LocalDB.
+- The current Windows login can connect to `localhost` and `SQLEXPRESS` but cannot create databases there. LocalDB is used for Development.
+
+### Created
+
+- Modular monolith solution under `backend/`
+- Angular 21 application under `frontend/pulsewatch-web`
+- Version-controlled SQL schema under `database/`
+- Architecture and design documentation under `docs/`
+
+### Foundation capabilities
+
+- Health endpoint with consistent API envelope
+- SQL Server connectivity probe
+- Serilog configuration for API and Worker
+- Domain entities matching the initial schema
+- Unit, integration, and ML smoke tests
+
+### Next module
+
+Endpoint management, after approval.
+
+## 2026-12-28 — PROMPT 00 verification
+
+Initialization was already present. This pass inspected the environment, confirmed project references, Swagger, `GET /api/health`, documentation, and builds. No business modules were implemented.

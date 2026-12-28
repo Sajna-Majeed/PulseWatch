@@ -1,0 +1,43 @@
+# Build
+**/bin/
+**/obj/
+**/out/
+**/artifacts/
+!backend/artifacts/
+backend/artifacts/**
+!backend/artifacts/models/
+!backend/artifacts/models/.gitkeep
+
+# Logs
+**/logs/
+*.log
+
+# User-specific
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.idea/
+*.swp
+
+# Secrets
+**/appsettings.*.local.json
+**/.env
+**/.env.*
+**/secrets.json
+
+# Node / Angular
+**/node_modules/
+**/dist/
+**/.angular/
+npm-debug.log*
+
+# Test
+**/TestResults/
+**/coverage/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store

@@ -1,0 +1,40 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "PulseWatch.API",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-api",
+      "program": "${workspaceFolder}/src/PulseWatch.API/bin/Debug/net10.0/PulseWatch.API.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/src/PulseWatch.API",
+      "stopAtEntry": false,
+      "launchBrowser": {
+        "enabled": true,
+        "args": "${auto-detect-url}/swagger"
+      },
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5080"
+      },
+      "sourceFileMap": {
+        "/Views": "${workspaceFolder}/src/PulseWatch.API"
+      }
+    },
+    {
+      "name": "PulseWatch.API (watch)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "watch-api",
+      "program": "${workspaceFolder}/src/PulseWatch.API/bin/Debug/net10.0/PulseWatch.API.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/src/PulseWatch.API",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5080"
+      }
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+# Architecture
+
+PulseWatch is a modular monolith. The MVP does not use microservices.
+
+## Repository layout
+
+```
+PulseWatch/
+├── backend/
+│   ├── PulseWatch.sln
+│   ├── src/
+│   │   ├── PulseWatch.API
+│   │   ├── PulseWatch.Application
+│   │   ├── PulseWatch.Domain
+│   │   ├── PulseWatch.Infrastructure
+│   │   ├── PulseWatch.ML
+│   │   └── PulseWatch.Worker
+│   └── tests/
+├── frontend/pulsewatch-web
+├── database/
+├── docs/
+└── sample-data/
+```
+
+## Projects
+
+| Project | Responsibility |
+| --- | --- |
+| PulseWatch.Domain | Core entities and domain rules. No infrastructure, API, or ML dependencies. |
+| PulseWatch.Application | Use cases, DTOs, service interfaces, and workflows. Depends on Domain only. |
+| PulseWatch.Infrastructure | Dapper persistence and external integration. Depends on Application and Domain. |
+| PulseWatch.ML | Training, prediction, and evaluation. Depends on Application and Domain. |
+| PulseWatch.API | REST endpoints, middleware, and composition root. |
+| PulseWatch.Worker | Background telemetry generation, collection, and processing. |
+
+## Dependency rules
+
+```
+Domain
+  ↑
+Application
+  ↑
+Infrastructure    ML
+  ↑               ↑
+API / Worker
+```
+
+- Controllers do not contain business logic or SQL.
+- Application depends on interfaces, not concrete infrastructure or ML types.
+- ML training logic stays separate from prediction logic.
+- Trained model files are stored outside the public web root.
+- Public API responses never expose internal model file paths.
+
+## Runtime composition
+
+- **API** hosts REST endpoints, Swagger, Serilog, CORS, and health checks.
+- **Worker** is a separate process for telemetry simulation and later ML processing.
+- **SQL Server** stores endpoints, metric buckets, model runs, anomalies, and forecasts.
+- **Angular** consumes the REST API from `http://localhost:4200`.
+
+## Cross-cutting concerns
+
+- Structured logging with Serilog
+- Consistent `ApiResponse<T>` envelopes
+- UTC timestamps
+- Configuration through `appsettings` and environment variables
+- Cancellation tokens on asynchronous operations
+- Parameterized SQL through Dapper

@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <Company>PulseWatch</Company>
+    <Product>PulseWatch</Product>
+    <Authors>PulseWatch</Authors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Pin patched transitive packages for GHSA-jhxf-6qff-p2jg / GHSA-mr7c-36pq-2g89. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+</Project>
