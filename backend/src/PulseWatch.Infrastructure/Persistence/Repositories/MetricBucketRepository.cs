@@ -108,6 +108,32 @@ public sealed class MetricBucketRepository : IMetricBucketRepository
         return rows.AsList();
     }
 
+    public async Task<IReadOnlyList<MetricBucket>> ListRangeAsync(
+        Guid endpointId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT Id, EndpointId, BucketTime, RequestCount, SuccessCount, ErrorCount,
+                   AvgResponseMs, MaxResponseMs, P95ResponseMs, Http5xxCount, CreatedAt
+            FROM dbo.MetricBucket
+            WHERE EndpointId = @EndpointId
+              AND BucketTime >= @FromUtc
+              AND BucketTime < @ToUtc
+            ORDER BY BucketTime
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var rows = await lease.Connection.QueryAsync<MetricBucket>(
+            new CommandDefinition(
+                sql,
+                new { EndpointId = endpointId, FromUtc = fromUtc, ToUtc = toUtc },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+        return rows.AsList();
+    }
+
     public async Task<DateTime?> GetLatestBucketTimeAsync(Guid endpointId, CancellationToken cancellationToken = default)
     {
         const string sql = """

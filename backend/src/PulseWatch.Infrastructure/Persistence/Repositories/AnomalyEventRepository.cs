@@ -52,10 +52,10 @@ public sealed class AnomalyEventRepository : IAnomalyEventRepository
         const string sql = """
             INSERT INTO dbo.AnomalyEvent
                 (Id, EndpointId, ModelRunId, DetectedAt, ObservationTime, MetricName,
-                 ObservedValue, AnomalyScore, Severity, Description, Status, DetectionSource)
+                 ObservedValue, AnomalyScore, Severity, Description, Status, DetectionSource, ModelVersion)
             VALUES
                 (@Id, @EndpointId, @ModelRunId, @DetectedAt, @ObservationTime, @MetricName,
-                 @ObservedValue, @AnomalyScore, @Severity, @Description, @Status, @DetectionSource)
+                 @ObservedValue, @AnomalyScore, @Severity, @Description, @Status, @DetectionSource, @ModelVersion)
             """;
 
         await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
@@ -70,7 +70,7 @@ public sealed class AnomalyEventRepository : IAnomalyEventRepository
     {
         const string sql = """
             SELECT TOP (@Take) Id, EndpointId, ModelRunId, DetectedAt, ObservationTime, MetricName,
-                   ObservedValue, AnomalyScore, Severity, Description, Status, DetectionSource
+                   ObservedValue, AnomalyScore, Severity, Description, Status, DetectionSource, ModelVersion
             FROM dbo.AnomalyEvent
             WHERE @EndpointId IS NULL OR EndpointId = @EndpointId
             ORDER BY DetectedAt DESC

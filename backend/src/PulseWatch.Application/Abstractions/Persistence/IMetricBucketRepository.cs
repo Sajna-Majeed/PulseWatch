@@ -15,4 +15,9 @@ public interface IMetricBucketRepository
         int skip,
         int take,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MetricBucket>> ListRangeAsync(
+        Guid endpointId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default);
 }

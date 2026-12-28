@@ -105,6 +105,7 @@ BEGIN
         Description NVARCHAR(1000) NULL,
         Status VARCHAR(30) NOT NULL CONSTRAINT DF_AnomalyEvent_Status DEFAULT ('Open'),
         DetectionSource VARCHAR(30) NOT NULL CONSTRAINT DF_AnomalyEvent_DetectionSource DEFAULT ('MlModel'),
+        ModelVersion INT NULL,
         CONSTRAINT FK_AnomalyEvent_MonitoredEndpoint FOREIGN KEY (EndpointId) REFERENCES dbo.MonitoredEndpoint (Id),
         CONSTRAINT FK_AnomalyEvent_ModelRun FOREIGN KEY (ModelRunId) REFERENCES dbo.ModelRun (Id),
         CONSTRAINT UQ_AnomalyEvent_Dedup UNIQUE (EndpointId, ObservationTime, MetricName, DetectionSource),

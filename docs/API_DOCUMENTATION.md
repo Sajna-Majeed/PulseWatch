@@ -65,7 +65,20 @@ Returns API and database availability.
 
 Swagger UI is available in Development at `/swagger`.
 
-Telemetry is collected by the worker through `ITelemetryIngestionService`. Metric query, anomaly, forecast, and model-management routes will be added with their modules.
+Telemetry is collected by the worker through `ITelemetryIngestionService`.
+
+### Anomaly detection
+
+| Method | Route | Success |
+| --- | --- | --- |
+| GET | `/api/anomalies?endpointId=&take=50` | 200 OK |
+| POST | `/api/anomalies/detect/{endpointId}` | 200 OK |
+
+`POST /api/anomalies/detect/{endpointId}` loads historical average response times, runs SSA spike detection, persists the model artifact and checkpoint, and stores new anomaly events. The response includes model metadata and counts. It does not include the model file path.
+
+Apply `database/migrations/002_prompt04_anomaly_model_version.sql` before using anomaly persistence on an existing `PulseWatch` database.
+
+Metric query, forecast, and model-management routes will be added with their modules.
 
 ## Telemetry simulation
 

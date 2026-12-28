@@ -14,4 +14,5 @@ public sealed class AnomalyEvent
     public string? Description { get; set; }
     public string Status { get; set; } = "Open";
     public string DetectionSource { get; set; } = "MlModel";
+    public int? ModelVersion { get; set; }
 }

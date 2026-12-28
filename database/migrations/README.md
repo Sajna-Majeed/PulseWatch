@@ -7,6 +7,7 @@ Apply order:
 1. `database/schema/001_create_database.sql`
 2. `database/migrations/001_prompt01_schema.sql`
 3. `database/schema/002_create_tables.sql`
-4. `database/seed/001_development_seed.sql`
+4. `database/migrations/002_prompt04_anomaly_model_version.sql`
+5. `database/seed/001_development_seed.sql`
 
 `001_prompt01_schema.sql` rebuilds foundation tables when the original column names are still present. Do not edit applied migration files. Add a new numbered script for each subsequent change.

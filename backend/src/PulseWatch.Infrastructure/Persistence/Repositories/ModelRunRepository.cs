@@ -97,4 +97,41 @@ public sealed class ModelRunRepository : IModelRunRepository
         await lease.Connection.ExecuteAsync(
             new CommandDefinition(sql, modelRun, lease.Transaction, cancellationToken: cancellationToken));
     }
+
+    public async Task<int> GetNextVersionAsync(string modelType, Guid? endpointId, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT ISNULL(MAX(ModelVersion), 0) + 1
+            FROM dbo.ModelRun
+            WHERE ModelType = @ModelType
+              AND ((@EndpointId IS NULL AND EndpointId IS NULL) OR EndpointId = @EndpointId)
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        return await lease.Connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(
+                sql,
+                new { ModelType = modelType, EndpointId = endpointId },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+    }
+
+    public async Task DeactivateActiveAsync(string modelType, Guid? endpointId, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            UPDATE dbo.ModelRun
+            SET IsActive = 0
+            WHERE ModelType = @ModelType
+              AND IsActive = 1
+              AND ((@EndpointId IS NULL AND EndpointId IS NULL) OR EndpointId = @EndpointId)
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        await lease.Connection.ExecuteAsync(
+            new CommandDefinition(
+                sql,
+                new { ModelType = modelType, EndpointId = endpointId },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+    }
 }

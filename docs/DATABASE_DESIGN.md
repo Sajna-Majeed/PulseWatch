@@ -68,6 +68,7 @@ erDiagram
         nvarchar Description
         varchar Status
         varchar DetectionSource
+        int ModelVersion
     }
 
     ForecastResult {
@@ -100,7 +101,7 @@ Training history and evaluation metadata. `ModelPath` is an internal storage loc
 
 ### AnomalyEvent
 
-Detected events. `Status` tracks Open, Acknowledged, or Resolved. `DetectionSource` distinguishes ML detections from threshold alerts. The unique constraint on endpoint, observation time, metric, and detection source prevents duplicate events.
+Detected events. `Status` tracks Open, Acknowledged, or Resolved. `DetectionSource` distinguishes ML detections from threshold alerts. `ModelVersion` records the detector version that produced the event. The unique constraint on endpoint, observation time, metric, and detection source prevents duplicate events.
 
 ### ForecastResult
 

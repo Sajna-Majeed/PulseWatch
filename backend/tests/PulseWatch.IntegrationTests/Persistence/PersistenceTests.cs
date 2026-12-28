@@ -85,6 +85,64 @@ public sealed class PersistenceTests : IClassFixture<PersistenceFixture>
     }
 
     [Fact]
+    public async Task AnomalyEventRepository_StoresModelVersionAndRejectsDuplicates()
+    {
+        var endpoints = _fixture.GetRequiredService<IMonitoredEndpointRepository>();
+        var anomalies = _fixture.GetRequiredService<IAnomalyEventRepository>();
+        var endpoint = CreateEndpoint();
+        var observationTime = TruncateToMinute(DateTime.UtcNow);
+        var anomaly = new AnomalyEvent
+        {
+            Id = Guid.NewGuid(),
+            EndpointId = endpoint.Id,
+            DetectedAt = DateTime.UtcNow,
+            ObservationTime = observationTime,
+            MetricName = "AvgResponseMs",
+            ObservedValue = 420,
+            AnomalyScore = 18.2,
+            Severity = "High",
+            Description = "SSA spike detected. Score is not a probability of failure.",
+            Status = "Open",
+            DetectionSource = "MlModel",
+            ModelVersion = 1
+        };
+
+        await endpoints.InsertAsync(endpoint);
+        await anomalies.InsertAsync(anomaly);
+
+        Assert.True(await anomalies.ExistsAsync(endpoint.Id, observationTime, "AvgResponseMs", "MlModel"));
+        var loaded = Assert.Single(await anomalies.ListRecentAsync(endpoint.Id, 10));
+        Assert.Equal(1, loaded.ModelVersion);
+        Assert.Equal(420, loaded.ObservedValue);
+
+        var duplicate = new AnomalyEvent
+        {
+            Id = Guid.NewGuid(),
+            EndpointId = endpoint.Id,
+            DetectedAt = DateTime.UtcNow,
+            ObservationTime = observationTime,
+            MetricName = "AvgResponseMs",
+            ObservedValue = 430,
+            AnomalyScore = 19,
+            Severity = "High",
+            Status = "Open",
+            DetectionSource = "MlModel",
+            ModelVersion = 2
+        };
+        var exception = await Assert.ThrowsAsync<SqlException>(() => anomalies.InsertAsync(duplicate));
+        Assert.Contains("UQ_AnomalyEvent_Dedup", exception.Message, StringComparison.OrdinalIgnoreCase);
+
+        var factory = _fixture.GetRequiredService<PulseWatch.Infrastructure.Persistence.ISqlConnectionFactory>();
+        await using var connection = factory.CreateConnection();
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM dbo.AnomalyEvent WHERE EndpointId = @EndpointId";
+        command.Parameters.AddWithValue("@EndpointId", endpoint.Id);
+        await command.ExecuteNonQueryAsync();
+        await endpoints.DeleteAsync(endpoint.Id);
+    }
+
+    [Fact]
     public async Task SeedData_ContainsDevelopmentEndpoints()
     {
         var endpoints = _fixture.GetRequiredService<IMonitoredEndpointRepository>();

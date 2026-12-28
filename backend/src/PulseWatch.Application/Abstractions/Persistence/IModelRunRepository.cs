@@ -9,4 +9,6 @@ public interface IModelRunRepository
     Task<IReadOnlyList<ModelRun>> ListAsync(string? modelType, CancellationToken cancellationToken = default);
     Task InsertAsync(ModelRun modelRun, CancellationToken cancellationToken = default);
     Task UpdateAsync(ModelRun modelRun, CancellationToken cancellationToken = default);
+    Task<int> GetNextVersionAsync(string modelType, Guid? endpointId, CancellationToken cancellationToken = default);
+    Task DeactivateActiveAsync(string modelType, Guid? endpointId, CancellationToken cancellationToken = default);
 }

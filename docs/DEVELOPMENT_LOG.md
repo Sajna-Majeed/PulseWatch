@@ -53,3 +53,11 @@ Initialization was already present. This pass inspected the environment, confirm
 - Persisted one-minute aggregates from a hosted worker with restart-safe duplicate handling.
 - Added unit and persistence tests for generation, validation, and idempotent inserts.
 - Machine learning was not implemented.
+
+## 2026-12-28 — PROMPT 04 response-time anomaly detection
+
+- Added ML.NET SSA spike detection for average response time using `DetectSpikeBySsa`.
+- Documented algorithm assumptions, windows, confidence, p-value, and why martingale scoring is not used.
+- Persisted fitted transformers, checkpointed detector state, model-run metadata, and anomaly events.
+- Added synthetic detection tests and a rolling z-score baseline comparison.
+- Traffic anomaly detection and forecasting were not implemented.

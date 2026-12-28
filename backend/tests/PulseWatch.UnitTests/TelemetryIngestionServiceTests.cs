@@ -138,5 +138,9 @@ public sealed class TelemetryIngestionServiceTests
         public Task<IReadOnlyList<MetricBucket>> ListAsync(
             Guid endpointId, DateTime fromUtc, DateTime toUtc, int skip, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<MetricBucket>>(Items.Where(item => item.EndpointId == endpointId).ToList());
+
+        public Task<IReadOnlyList<MetricBucket>> ListRangeAsync(
+            Guid endpointId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MetricBucket>>(Items.Where(item => item.EndpointId == endpointId).ToList());
     }
 }

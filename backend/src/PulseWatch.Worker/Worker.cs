@@ -57,6 +57,21 @@ public sealed class Worker : BackgroundService
         await using var scope = _scopeFactory.CreateAsyncScope();
         var collector = scope.ServiceProvider.GetRequiredService<ITelemetryCollectionService>();
         await collector.CollectAsync(DateTime.UtcNow, stoppingToken);
+
+        var endpoints = scope.ServiceProvider.GetRequiredService<PulseWatch.Application.Abstractions.Persistence.IMonitoredEndpointRepository>();
+        var detection = scope.ServiceProvider.GetRequiredService<IAnomalyDetectionService>();
+        foreach (var endpoint in await endpoints.ListActiveAsync(stoppingToken))
+        {
+            stoppingToken.ThrowIfCancellationRequested();
+            try
+            {
+                await detection.DetectResponseTimeAsync(endpoint.Id, stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Response-time detection skipped for endpoint {EndpointId}", endpoint.Id);
+            }
+        }
     }
 
     private async Task DelayUntilNextIntervalAsync(CancellationToken stoppingToken)
