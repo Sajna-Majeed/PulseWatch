@@ -1,3 +1,5 @@
+using Microsoft.ML;
+using Microsoft.ML.Transforms.TimeSeries;
 using PulseWatch.Application.Contracts.Forecasts;
 using PulseWatch.Application.Options;
 using PulseWatch.Domain.Telemetry;
@@ -137,6 +139,23 @@ public sealed class TrafficForecastingTests
             horizon: 30);
 
         Assert.Equal(30, output.Predictions.Count);
+    }
+
+    [Fact]
+    public void SavedForecastArtifact_ReloadsAndKeepsTheSameHorizon()
+    {
+        var series = CreateSeasonalSeries(180);
+        var forecaster = new MlNetTrafficForecaster();
+        var output = forecaster.TrainAndForecast(series, CreateOptions(), horizon: 30);
+
+        using var stream = new MemoryStream(output.ModelArtifact);
+        var mlContext = new MLContext(seed: 42);
+        var reloaded = mlContext.Model.Load(stream, out _);
+        var engine = reloaded.CreateTimeSeriesEngine<RequestCountObservation, SsaForecastPrediction>(mlContext);
+        var forecast = engine.Predict();
+
+        Assert.True(forecast.Forecast.Length >= 30);
+        Assert.Equal(output.Predictions[0].PredictedRequestCount, forecast.Forecast[0], 3);
     }
 
     private static List<TrafficPoint> CreateSeasonalSeries(int count)

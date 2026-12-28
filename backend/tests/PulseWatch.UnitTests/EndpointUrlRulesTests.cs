@@ -29,6 +29,14 @@ public sealed class EndpointUrlRulesTests
     [InlineData("http://10.0.0.8/health", "URL host is not allowed for monitoring.")]
     [InlineData("http://192.168.1.20/health", "URL host is not allowed for monitoring.")]
     [InlineData("http://169.254.169.254/latest/meta-data", "URL host is not allowed for monitoring.")]
+    [InlineData("http://2130706433/", "URL host is not allowed for monitoring.")]
+    [InlineData("http://0x7f000001/", "URL host is not allowed for monitoring.")]
+    [InlineData("http://127.1/", "URL host is not allowed for monitoring.")]
+    [InlineData("http://[::1]/", "URL host is not allowed for monitoring.")]
+    [InlineData("http://[::ffff:127.0.0.1]/", "URL host is not allowed for monitoring.")]
+    [InlineData("http://[::ffff:10.0.0.8]/", "URL host is not allowed for monitoring.")]
+    [InlineData("http://[::ffff:169.254.169.254]/", "URL host is not allowed for monitoring.")]
+    [InlineData("http://[fc00::1]/", "URL host is not allowed for monitoring.")]
     public void TryValidate_RejectsUnsafeOrInvalidUrls(string? url, string expectedError)
     {
         var valid = EndpointUrlRules.TryValidate(url, out var uri, out var error);

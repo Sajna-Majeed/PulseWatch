@@ -6,6 +6,7 @@ import { EndpointDetailsPage } from './pages/endpoint-details/endpoint-details';
 import { EndpointsPage } from './pages/endpoints/endpoints';
 import { ForecastsPage } from './pages/forecasts/forecasts';
 import { ModelsPage } from './pages/models/models';
+import { NotFoundPage } from './pages/not-found/not-found';
 
 export const routes: Routes = [
   {
@@ -17,7 +18,8 @@ export const routes: Routes = [
       { path: 'endpoints/:id', component: EndpointDetailsPage },
       { path: 'anomalies', component: AnomaliesPage },
       { path: 'forecasts', component: ForecastsPage },
-      { path: 'models', component: ModelsPage }
+      { path: 'models', component: ModelsPage },
+      { path: '**', component: NotFoundPage }
     ]
   }
 ];

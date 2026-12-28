@@ -99,8 +99,8 @@ public sealed class MonitoredEndpointRepository : IMonitoredEndpointRepository
             WHERE (@IsActive IS NULL OR IsActive = @IsActive)
               AND (
                     @Search IS NULL
-                    OR Name LIKE @SearchPattern
-                    OR BaseUrl LIKE @SearchPattern
+                    OR Name LIKE @SearchPattern ESCAPE '\'
+                    OR BaseUrl LIKE @SearchPattern ESCAPE '\'
                   )
             """;
 
@@ -108,7 +108,7 @@ public sealed class MonitoredEndpointRepository : IMonitoredEndpointRepository
         {
             IsActive = isActive,
             Search = search,
-            SearchPattern = search is null ? null : $"%{search}%",
+            SearchPattern = search is null ? null : $"%{EscapeLike(search)}%",
             Skip = skip,
             Take = take
         };
@@ -209,6 +209,13 @@ public sealed class MonitoredEndpointRepository : IMonitoredEndpointRepository
         await lease.Connection.ExecuteAsync(
             new CommandDefinition(sql, new { Id = id }, lease.Transaction, cancellationToken: cancellationToken));
     }
+
+    private static string EscapeLike(string value) =>
+        value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal)
+            .Replace("[", "\\[", StringComparison.Ordinal);
 
     private sealed class EndpointCounts
     {

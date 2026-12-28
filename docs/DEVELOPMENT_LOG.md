@@ -92,3 +92,9 @@ Initialization was already present. This pass inspected the environment, confirm
 - Added UTC date filters and endpoint filters, and refreshed charts from the returned series.
 - Displayed timestamps in UTC and metric units, and left missing averages or error rates blank instead of inventing zeros.
 - Broke chart lines across missing historical minutes and labeled historical metrics, model predictions, detected anomalies, and the absence of manual alerts.
+
+## 2026-12-28 — PROMPT 09 testing and quality review
+
+- Built the .NET solution and ran unit, ML, integration, and Angular tests.
+- Fixed IPv4-mapped URL blocking, cancelled-request handling, request-log status codes, endpoint search escaping, missing query indexes, unknown frontend routes, and endpoint form errors.
+- Recorded measured ML holdout results and remaining gaps in `docs/QUALITY_REVIEW.md`.

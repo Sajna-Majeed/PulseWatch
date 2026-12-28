@@ -28,6 +28,10 @@ public sealed class ExceptionHandlingMiddleware
             _logger.LogWarning(ex, "Request failed with {StatusCode} for {Method} {Path}", ex.StatusCode, context.Request.Method, context.Request.Path);
             await WriteErrorAsync(context, ex.StatusCode, ex.Message, ex.Errors);
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unhandled exception while processing {Method} {Path}", context.Request.Method, context.Request.Path);

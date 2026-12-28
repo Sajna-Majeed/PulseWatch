@@ -57,6 +57,10 @@ BEGIN
 
     CREATE INDEX IX_MetricBucket_Endpoint_BucketTime
         ON dbo.MetricBucket (EndpointId, BucketTime DESC);
+
+    CREATE INDEX IX_MetricBucket_BucketTime
+        ON dbo.MetricBucket (BucketTime)
+        INCLUDE (EndpointId, RequestCount, ErrorCount, AvgResponseMs);
 END
 GO
 
@@ -115,6 +119,10 @@ BEGIN
 
     CREATE INDEX IX_AnomalyEvent_Endpoint_DetectedAt
         ON dbo.AnomalyEvent (EndpointId, DetectedAt DESC);
+
+    CREATE INDEX IX_AnomalyEvent_DetectedAt
+        ON dbo.AnomalyEvent (DetectedAt)
+        INCLUDE (EndpointId);
 END
 GO
 

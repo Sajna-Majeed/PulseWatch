@@ -27,5 +27,6 @@ Invoke-SqlFile (Join-Path $schemaRoot "001_create_database.sql")
 Invoke-SqlFile (Join-Path $databaseRoot "migrations\001_prompt01_schema.sql")
 Invoke-SqlFile (Join-Path $schemaRoot "002_create_tables.sql")
 Invoke-SqlFile (Join-Path $databaseRoot "migrations\002_prompt04_anomaly_model_version.sql")
+Invoke-SqlFile (Join-Path $databaseRoot "migrations\003_prompt09_query_indexes.sql")
 Invoke-SqlFile (Join-Path $databaseRoot "seed\001_development_seed.sql")
 Write-Host "PulseWatch schema, migration, and seed data applied."

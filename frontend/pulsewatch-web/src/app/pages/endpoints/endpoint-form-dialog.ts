@@ -29,10 +29,22 @@ export interface EndpointDialogData {
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Name</mat-label>
           <input matInput formControlName="name" />
+          @if (form.controls.name.touched && form.controls.name.hasError('required')) {
+            <mat-error>Name is required.</mat-error>
+          }
+          @if (form.controls.name.hasError('maxlength')) {
+            <mat-error>Name must be 200 characters or fewer.</mat-error>
+          }
         </mat-form-field>
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Base URL</mat-label>
           <input matInput formControlName="baseUrl" placeholder="https://api.example.com/health" />
+          @if (form.controls.baseUrl.touched && form.controls.baseUrl.hasError('required')) {
+            <mat-error>Base URL is required.</mat-error>
+          }
+          @if (form.controls.baseUrl.hasError('pattern')) {
+            <mat-error>Use an absolute http or https URL.</mat-error>
+          }
         </mat-form-field>
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>HTTP method</mat-label>
@@ -70,7 +82,10 @@ export class EndpointFormDialog {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     name: [this.data.endpoint?.name ?? '', [Validators.required, Validators.maxLength(200)]],
-    baseUrl: [this.data.endpoint?.baseUrl ?? '', [Validators.required]],
+    baseUrl: [
+      this.data.endpoint?.baseUrl ?? '',
+      [Validators.required, Validators.pattern(/^https?:\/\/.+/i)]
+    ],
     httpMethod: [this.data.endpoint?.httpMethod ?? 'GET', [Validators.required]],
     description: [this.data.endpoint?.description ?? '']
   });
