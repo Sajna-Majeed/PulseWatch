@@ -16,6 +16,32 @@ All successful and failed responses use a consistent envelope:
 
 ## Current endpoints
 
+### Endpoint management
+
+| Method | Route | Success |
+| --- | --- | --- |
+| POST | `/api/endpoints` | 201 Created |
+| GET | `/api/endpoints?page=1&pageSize=20&isActive=&search=` | 200 OK |
+| GET | `/api/endpoints/{id}` | 200 OK |
+| PUT | `/api/endpoints/{id}` | 200 OK |
+| POST | `/api/endpoints/{id}/enable` | 200 OK |
+| POST | `/api/endpoints/{id}/disable` | 200 OK |
+| DELETE | `/api/endpoints/{id}` | 200 OK |
+
+Listing is paginated. `pageSize` cannot exceed 100.
+
+Validation rules:
+
+- Name is required and unique.
+- URL must be an absolute `http` or `https` address.
+- HTTP method must be one of GET, POST, PUT, PATCH, DELETE, HEAD, or OPTIONS.
+- The same URL and HTTP method cannot be registered twice.
+- Localhost, loopback, private, link-local, and metadata addresses are rejected so a later monitoring probe cannot be pointed at internal hosts.
+
+Delete is refused with `409 Conflict` when metric, anomaly, forecast, or model rows still reference the endpoint. Disable monitoring in that case.
+
+Common error status codes: `400` validation, `404` missing endpoint, `409` duplicate or unsafe delete.
+
 ### GET /api/health
 
 Returns API and database availability.
@@ -39,4 +65,4 @@ Returns API and database availability.
 
 Swagger UI is available in Development at `/swagger`.
 
-Endpoint, metric, anomaly, forecast, and model-management routes will be added with their modules.
+Metric, anomaly, forecast, and model-management routes will be added with their modules.

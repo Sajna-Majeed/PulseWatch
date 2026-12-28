@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using PulseWatch.Application.Common;
+using PulseWatch.Application.Common.Exceptions;
 
 namespace PulseWatch.API.Middleware;
 
@@ -22,14 +23,23 @@ public sealed class ExceptionHandlingMiddleware
         {
             await _next(context);
         }
+        catch (ApplicationExceptionBase ex)
+        {
+            _logger.LogWarning(ex, "Request failed with {StatusCode} for {Method} {Path}", ex.StatusCode, context.Request.Method, context.Request.Path);
+            await WriteErrorAsync(context, ex.StatusCode, ex.Message, ex.Errors);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unhandled exception while processing {Method} {Path}", context.Request.Method, context.Request.Path);
-            await WriteErrorAsync(context);
+            await WriteErrorAsync(context, (int)HttpStatusCode.InternalServerError, "An unexpected error occurred.", []);
         }
     }
 
-    private static async Task WriteErrorAsync(HttpContext context)
+    private static async Task WriteErrorAsync(
+        HttpContext context,
+        int statusCode,
+        string message,
+        IReadOnlyList<string> errors)
     {
         if (context.Response.HasStarted)
         {
@@ -37,10 +47,10 @@ public sealed class ExceptionHandlingMiddleware
         }
 
         context.Response.Clear();
-        context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+        context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
 
-        var payload = ApiResponse<object>.Fail("An unexpected error occurred.");
+        var payload = ApiResponse<object>.Fail(message, errors.ToArray());
         await context.Response.WriteAsync(JsonSerializer.Serialize(payload, SerializerOptions));
     }
 }

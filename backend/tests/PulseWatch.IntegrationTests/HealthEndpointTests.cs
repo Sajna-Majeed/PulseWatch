@@ -6,7 +6,8 @@ using PulseWatch.Application.Contracts;
 
 namespace PulseWatch.IntegrationTests;
 
-public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+[Collection(ApiCollection.Name)]
+public sealed class HealthEndpointTests
 {
     private readonly HttpClient _client;
 

@@ -67,3 +67,4 @@ API / Worker
 - Cancellation tokens on asynchronous operations
 - Parameterized SQL through Dapper repositories in Infrastructure
 - Application services depend on repository and unit-of-work interfaces
+- Registered monitoring URLs are limited to HTTP/HTTPS and blocked from localhost and private network targets

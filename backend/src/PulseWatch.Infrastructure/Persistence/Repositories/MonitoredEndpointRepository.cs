@@ -39,6 +39,26 @@ public sealed class MonitoredEndpointRepository : IMonitoredEndpointRepository
             new CommandDefinition(sql, new { Name = name }, lease.Transaction, cancellationToken: cancellationToken));
     }
 
+    public async Task<MonitoredEndpoint?> GetByUrlAndMethodAsync(
+        string baseUrl,
+        string httpMethod,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT Id, Name, BaseUrl, HttpMethod, Description, IsActive, CreatedAt, UpdatedAt
+            FROM dbo.MonitoredEndpoint
+            WHERE BaseUrl = @BaseUrl AND HttpMethod = @HttpMethod
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        return await lease.Connection.QuerySingleOrDefaultAsync<MonitoredEndpoint>(
+            new CommandDefinition(
+                sql,
+                new { BaseUrl = baseUrl, HttpMethod = httpMethod },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+    }
+
     public async Task<IReadOnlyList<MonitoredEndpoint>> ListAsync(CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -51,6 +71,72 @@ public sealed class MonitoredEndpointRepository : IMonitoredEndpointRepository
         var rows = await lease.Connection.QueryAsync<MonitoredEndpoint>(
             new CommandDefinition(sql, transaction: lease.Transaction, cancellationToken: cancellationToken));
         return rows.AsList();
+    }
+
+    public async Task<(IReadOnlyList<MonitoredEndpoint> Items, int TotalCount)> ListPagedAsync(
+        string? search,
+        bool? isActive,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        const string filter = """
+            WHERE (@IsActive IS NULL OR IsActive = @IsActive)
+              AND (
+                    @Search IS NULL
+                    OR Name LIKE @SearchPattern
+                    OR BaseUrl LIKE @SearchPattern
+                  )
+            """;
+
+        var parameters = new
+        {
+            IsActive = isActive,
+            Search = search,
+            SearchPattern = search is null ? null : $"%{search}%",
+            Skip = skip,
+            Take = take
+        };
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var totalCount = await lease.Connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(
+                $"SELECT COUNT(1) FROM dbo.MonitoredEndpoint {filter}",
+                parameters,
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+
+        var rows = await lease.Connection.QueryAsync<MonitoredEndpoint>(
+            new CommandDefinition(
+                $"""
+                SELECT Id, Name, BaseUrl, HttpMethod, Description, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.MonitoredEndpoint
+                {filter}
+                ORDER BY Name
+                OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY
+                """,
+                parameters,
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+
+        return (rows.AsList(), totalCount);
+    }
+
+    public async Task<bool> HasDependentDataAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT CASE WHEN
+                EXISTS (SELECT 1 FROM dbo.MetricBucket WHERE EndpointId = @Id)
+                OR EXISTS (SELECT 1 FROM dbo.AnomalyEvent WHERE EndpointId = @Id)
+                OR EXISTS (SELECT 1 FROM dbo.ForecastResult WHERE EndpointId = @Id)
+                OR EXISTS (SELECT 1 FROM dbo.ModelRun WHERE EndpointId = @Id)
+            THEN 1 ELSE 0 END
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var result = await lease.Connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(sql, new { Id = id }, lease.Transaction, cancellationToken: cancellationToken));
+        return result == 1;
     }
 
     public async Task InsertAsync(MonitoredEndpoint endpoint, CancellationToken cancellationToken = default)

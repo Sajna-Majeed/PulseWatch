@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Mvc;
 using PulseWatch.API.Middleware;
 using PulseWatch.Application;
+using PulseWatch.Application.Common;
 using PulseWatch.Infrastructure;
 using PulseWatch.ML;
 using Serilog;
@@ -19,9 +21,24 @@ try
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
-        .Enrich.FromLogContext());
+        .Enrich.FromLogContext(),
+        preserveStaticLogger: true);
 
-    builder.Services.AddControllers();
+    builder.Services.AddControllers()
+        .ConfigureApiBehaviorOptions(options =>
+        {
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var errors = context.ModelState.Values
+                    .SelectMany(entry => entry.Errors)
+                    .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage)
+                        ? "The request is invalid."
+                        : error.ErrorMessage)
+                    .ToArray();
+
+                return new BadRequestObjectResult(ApiResponse<object>.Fail("The request is invalid.", errors));
+            };
+        });
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
     {

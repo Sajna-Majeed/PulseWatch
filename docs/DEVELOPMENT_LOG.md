@@ -38,3 +38,10 @@ Initialization was already present. This pass inspected the environment, confirm
 - Added Dapper repositories, a connection factory lease, and transactional unit of work.
 - Added development seed data and persistence integration tests.
 - Documented the ER diagram and database creation steps.
+
+## 2026-12-28 — PROMPT 02 endpoint management backend
+
+- Added endpoint registration, listing, details, update, enable, disable, and safe delete APIs.
+- Validated names, URLs, HTTP methods, duplicates, and blocked unsafe monitoring targets.
+- Added paginated listing, unit tests, and API integration tests.
+- Telemetry collection was not implemented.
