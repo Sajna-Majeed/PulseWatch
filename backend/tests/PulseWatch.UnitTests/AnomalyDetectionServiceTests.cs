@@ -161,6 +161,9 @@ public sealed class AnomalyDetectionServiceTests
         public string GetStatePath(Guid endpointId, int modelVersion) =>
             $"response-time/{endpointId:N}/v{modelVersion}/state.zip";
 
+        public string GetForecastModelPath(Guid endpointId, int modelVersion) =>
+            $"traffic-forecast/{endpointId:N}/v{modelVersion}/model.zip";
+
         public Task SaveAsync(string relativePath, byte[] content, CancellationToken cancellationToken = default)
         {
             Saved[relativePath] = content;

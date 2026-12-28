@@ -11,6 +11,9 @@ public interface IForecastResultRepository
         DateTime fromUtc,
         DateTime toUtc,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ForecastResult>> ListByModelRunAsync(
+        Guid modelRunId,
+        CancellationToken cancellationToken = default);
     Task UpdateActualAsync(
         long id,
         int actualRequestCount,

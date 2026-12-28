@@ -71,4 +71,5 @@ API / Worker
 - Telemetry ingestion accepts validated one-minute observations from the simulator or a future monitoring probe
 - The worker generates deterministic simulated metrics and skips buckets that already exist
 - Response-time anomaly detection uses ML.NET SSA spike detection behind an application interface
+- Traffic forecasting uses ML.NET SSA forecasting behind an application interface
 - Model artifacts stay outside the public web root and public responses omit their paths

@@ -1,6 +1,6 @@
 # Machine learning documentation
 
-PulseWatch uses ML.NET for anomaly detection and traffic forecasting.
+PulseWatch uses ML.NET for anomaly detection and traffic forecasting. Response-time spike detection is documented first. Traffic forecasting is documented after the spike-detection evaluation notes.
 
 ## Chosen algorithm
 
@@ -158,6 +158,80 @@ Measured results from the deterministic ML tests on 2026-12-28, using seed 42, 1
 
 The gradual-increase series has no injected spikes, so recall is undefined. SSA still raised 2 alerts on that rising series. Those figures describe this synthetic run only. They are not a production accuracy claim, and the raw score is not a probability of failure.
 
+## Traffic forecasting
+
+The second model is **ML.NET SSA forecasting** for API request counts.
+
+API: `MLContext.Forecasting.ForecastBySsa`
+
+Packages:
+
+- `Microsoft.ML` 6.0.0
+- `Microsoft.ML.TimeSeries` 6.0.0
+
+### Why this algorithm
+
+Traffic forecasting needs a univariate model that can use trend and repeating minute-level patterns, emit one prediction per future minute, and return prediction intervals. SSA forecasting matches that shape. A recent historical average is kept as the evaluation baseline.
+
+### Assumptions
+
+- Observations are univariate request counts.
+- Observations are ordered and nominally one minute apart.
+- Recent contiguous history is informative about the next 30 minutes.
+- Missing minutes are missing data. They are not zeros.
+
+### Input requirements
+
+- Input column type must be `Single`.
+- Points must be chronological.
+- `windowSize` is the SSA training window used to build the trajectory matrix.
+- `seriesLength` is the buffer length kept for modeling and must be at least twice `windowSize`.
+- `trainSize` is the minimum number of points required before training. PulseWatch trains on the available contiguous series and sets the ML.NET train size to that series length.
+- `horizon` is the number of future minutes to forecast. The default is 30.
+- Confidence bounds are requested when `EnableConfidenceBounds` is true.
+
+### How configuration affects forecasting
+
+- A longer **forecast horizon** asks the model to look further ahead. Error usually grows with horizon.
+- A larger **training window** lets SSA see a longer repeating pattern, but it needs a longer series.
+- A larger **series length** keeps more history in the SSA buffer. It must stay compatible with the training window.
+- A higher **confidence level** widens the prediction interval.
+- **Confidence-bound settings** turn lower and upper interval columns on or off. Intervals describe forecast uncertainty. They are not a probability that traffic will fail.
+
+Default values:
+
+- Horizon: 30
+- WindowSize: 15
+- SeriesLength: 60
+- TrainSize: 120
+- ConfidenceLevel: 0.95
+- EnableConfidenceBounds: true
+
+### Limitations
+
+- SSA assumes a reasonably stable recent pattern. Sudden traffic spikes or regime changes can make the next 30 minutes worse than a simple average.
+- Forecasts can be negative before PulseWatch clamps stored request counts and bounds at zero.
+- Gaps break the regular-spacing assumption. PulseWatch splits the series and does not invent values.
+- Evaluation uses a chronological holdout. Observations are never shuffled.
+- MAPE is reported only when every holdout actual is non-zero.
+
+### Persistence
+
+Training writes `traffic-forecast/{endpointId}/v{version}/model.zip`. `ModelRun` stores type, version, timestamps, training size, configuration, evaluation metrics, artifact location, and status. `ForecastResult` stores one row per forecast minute, including prediction intervals when they were produced.
+
+### Evaluation
+
+Holdout evaluation trains on the earlier contiguous observations and scores the later holdout. The baseline repeats the recent historical average.
+
+Measured results from the deterministic ML tests on 2026-12-28, using 180 one-minute points, a 30-minute chronological holdout, window 15, series length 60, and a 30-minute recent-average baseline:
+
+| Series | SSA MAE | SSA RMSE | SSA MAPE | Baseline MAE | Baseline RMSE | Baseline MAPE |
+| --- | --- | --- | --- | --- | --- | --- |
+| Clean 15-minute seasonal series | 0.000 | 0.000 | 0.000 | 5.074 | 5.657 | 13.037 |
+| Same seasonality with seed-42 noise of ±2 | 16.766 | 17.695 | 40.872 | 5.467 | 6.186 | 14.023 |
+
+The clean seasonal series is easy for SSA. The noisy series is not: on that run the recent-average baseline had lower error than SSA. Those figures describe these synthetic runs only. They are not a production accuracy claim.
+
 ## Current status
 
-Response-time SSA spike detection is implemented. Traffic anomaly detection and SSA forecasting are later modules.
+Response-time SSA spike detection and traffic SSA forecasting are implemented. Traffic anomaly detection is a later module.

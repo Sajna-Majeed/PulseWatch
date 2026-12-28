@@ -61,6 +61,28 @@ public sealed class ForecastResultRepository : IForecastResultRepository
         return rows.AsList();
     }
 
+    public async Task<IReadOnlyList<ForecastResult>> ListByModelRunAsync(
+        Guid modelRunId,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT Id, EndpointId, ModelRunId, ForecastTime, PredictedRequestCount, LowerBound, UpperBound,
+                   CreatedAt, ActualRequestCount, EvaluatedAt
+            FROM dbo.ForecastResult
+            WHERE ModelRunId = @ModelRunId
+            ORDER BY ForecastTime
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var rows = await lease.Connection.QueryAsync<ForecastResult>(
+            new CommandDefinition(
+                sql,
+                new { ModelRunId = modelRunId },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+        return rows.AsList();
+    }
+
     public async Task UpdateActualAsync(
         long id,
         int actualRequestCount,

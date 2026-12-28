@@ -143,6 +143,61 @@ public sealed class PersistenceTests : IClassFixture<PersistenceFixture>
     }
 
     [Fact]
+    public async Task ForecastResultRepository_InsertsMinuteForecasts()
+    {
+        var endpoints = _fixture.GetRequiredService<IMonitoredEndpointRepository>();
+        var modelRuns = _fixture.GetRequiredService<IModelRunRepository>();
+        var forecasts = _fixture.GetRequiredService<IForecastResultRepository>();
+        var endpoint = CreateEndpoint();
+        var modelRun = new ModelRun
+        {
+            Id = Guid.NewGuid(),
+            ModelType = "TrafficForecast",
+            ModelVersion = 1,
+            TrainingStartedAt = DateTime.UtcNow,
+            TrainingCompletedAt = DateTime.UtcNow,
+            TrainingRecordCount = 120,
+            Status = "Succeeded",
+            IsActive = true,
+            EndpointId = endpoint.Id,
+            CreatedAt = DateTime.UtcNow
+        };
+        var forecastTime = TruncateToMinute(DateTime.UtcNow).AddMinutes(1);
+
+        await endpoints.InsertAsync(endpoint);
+        await modelRuns.InsertAsync(modelRun);
+        await forecasts.InsertManyAsync(
+        [
+            new ForecastResult
+            {
+                EndpointId = endpoint.Id,
+                ModelRunId = modelRun.Id,
+                ForecastTime = forecastTime,
+                PredictedRequestCount = 42.5,
+                LowerBound = 30,
+                UpperBound = 55,
+                CreatedAt = DateTime.UtcNow
+            }
+        ]);
+
+        var loaded = Assert.Single(await forecasts.ListByModelRunAsync(modelRun.Id));
+        Assert.Equal(42.5, loaded.PredictedRequestCount);
+        Assert.Equal(forecastTime, loaded.ForecastTime);
+
+        var factory = _fixture.GetRequiredService<PulseWatch.Infrastructure.Persistence.ISqlConnectionFactory>();
+        await using var connection = factory.CreateConnection();
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            DELETE FROM dbo.ForecastResult WHERE EndpointId = @EndpointId;
+            DELETE FROM dbo.ModelRun WHERE EndpointId = @EndpointId;
+            """;
+        command.Parameters.AddWithValue("@EndpointId", endpoint.Id);
+        await command.ExecuteNonQueryAsync();
+        await endpoints.DeleteAsync(endpoint.Id);
+    }
+
+    [Fact]
     public async Task SeedData_ContainsDevelopmentEndpoints()
     {
         var endpoints = _fixture.GetRequiredService<IMonitoredEndpointRepository>();

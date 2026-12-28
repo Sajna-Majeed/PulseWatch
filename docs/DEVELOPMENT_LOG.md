@@ -61,3 +61,12 @@ Initialization was already present. This pass inspected the environment, confirm
 - Persisted fitted transformers, checkpointed detector state, model-run metadata, and anomaly events.
 - Added synthetic detection tests and a rolling z-score baseline comparison.
 - Traffic anomaly detection and forecasting were not implemented.
+
+## 2026-12-28 — PROMPT 05 traffic forecasting
+
+- Added ML.NET SSA forecasting for one-minute request counts and a 30-minute horizon.
+- Made horizon, training window, series length, confidence level, and confidence bounds configurable.
+- Evaluated forecasts with a chronological holdout, MAE, RMSE, MAPE, and a recent-average baseline.
+- Persisted model artifacts, model-run evaluation metrics, and SQL Server forecast rows.
+- Added training, forecast retrieval, and evaluation APIs.
+- Traffic anomaly detection was not implemented.

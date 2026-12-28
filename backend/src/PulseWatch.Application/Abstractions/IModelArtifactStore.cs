@@ -6,4 +6,5 @@ public interface IModelArtifactStore
     Task<byte[]?> LoadAsync(string relativePath, CancellationToken cancellationToken = default);
     string GetModelPath(Guid endpointId, int modelVersion);
     string GetStatePath(Guid endpointId, int modelVersion);
+    string GetForecastModelPath(Guid endpointId, int modelVersion);
 }

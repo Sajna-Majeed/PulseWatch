@@ -56,4 +56,22 @@ public static class TimeSeriesPreparation
         segments.Add(new TimeSeriesSegment { Points = current, GapCountBefore = gapsBefore });
         return segments;
     }
+
+    public static (IReadOnlyList<TimeSeriesPoint> Train, IReadOnlyList<TimeSeriesPoint> Test) ChronologicalSplit(
+        IReadOnlyList<TimeSeriesPoint> points,
+        int testCount)
+    {
+        if (testCount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(testCount), "Test holdout must be at least one observation.");
+        }
+
+        if (points.Count <= testCount)
+        {
+            throw new InvalidOperationException("Chronological split needs more observations than the test holdout.");
+        }
+
+        var trainCount = points.Count - testCount;
+        return (points.Take(trainCount).ToList(), points.Skip(trainCount).ToList());
+    }
 }

@@ -78,7 +78,19 @@ Telemetry is collected by the worker through `ITelemetryIngestionService`.
 
 Apply `database/migrations/002_prompt04_anomaly_model_version.sql` before using anomaly persistence on an existing `PulseWatch` database.
 
-Metric query, forecast, and model-management routes will be added with their modules.
+### Traffic forecasting
+
+| Method | Route | Success |
+| --- | --- | --- |
+| POST | `/api/forecasts/train/{endpointId}` | 200 OK |
+| GET | `/api/forecasts/{endpointId}` | 200 OK |
+| GET | `/api/forecasts/{endpointId}/evaluation` | 200 OK |
+
+`POST /api/forecasts/train/{endpointId}` loads historical request counts, evaluates SSA forecasting on a chronological holdout, trains on the contiguous series, saves the model artifact, and stores 30 one-minute forecasts. The response includes forecasts, prediction intervals when enabled, and evaluation metrics. It does not include the model file path.
+
+`GET /api/forecasts/{endpointId}` returns the latest stored forecast. `GET /api/forecasts/{endpointId}/evaluation` returns MAE, RMSE, MAPE when defined, and the recent-average baseline metrics.
+
+Metric query and remaining model-management routes will be added with their modules.
 
 ## Telemetry simulation
 

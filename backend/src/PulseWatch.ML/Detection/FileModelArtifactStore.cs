@@ -20,6 +20,9 @@ public sealed class FileModelArtifactStore : IModelArtifactStore
     public string GetStatePath(Guid endpointId, int modelVersion) =>
         Path.Combine("response-time", endpointId.ToString("N"), $"v{modelVersion}", "state.zip");
 
+    public string GetForecastModelPath(Guid endpointId, int modelVersion) =>
+        Path.Combine("traffic-forecast", endpointId.ToString("N"), $"v{modelVersion}", "model.zip");
+
     public async Task SaveAsync(string relativePath, byte[] content, CancellationToken cancellationToken = default)
     {
         var fullPath = Resolve(relativePath);

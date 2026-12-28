@@ -105,7 +105,7 @@ Detected events. `Status` tracks Open, Acknowledged, or Resolved. `DetectionSour
 
 ### ForecastResult
 
-Predicted request counts for future one-minute intervals. `ActualRequestCount` and `EvaluatedAt` are filled when the matching observation becomes available.
+Predicted request counts for future one-minute intervals. Each training run stores one row per forecast minute, including lower and upper prediction bounds when confidence intervals are enabled. `ActualRequestCount` and `EvaluatedAt` are filled when the matching observation becomes available.
 
 ## Create the database
 
