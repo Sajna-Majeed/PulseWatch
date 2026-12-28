@@ -65,4 +65,17 @@ Returns API and database availability.
 
 Swagger UI is available in Development at `/swagger`.
 
-Metric, anomaly, forecast, and model-management routes will be added with their modules.
+Telemetry is collected by the worker through `ITelemetryIngestionService`. Metric query, anomaly, forecast, and model-management routes will be added with their modules.
+
+## Telemetry simulation
+
+Configure the worker `TelemetrySimulation` section:
+
+- `Enabled`
+- `RandomSeed`
+- `IntervalSeconds`
+- `MaxCatchUpMinutes`
+- `Scenario`: `Normal`, `TrafficSpike`, `ResponseTimeSpike`, `IncreasedErrorRate`, `GradualDegradation`, `LowTraffic`
+- `CycleScenarios` and `ScenarioDurationMinutes`
+
+Each active endpoint receives at most one metric bucket per UTC minute.

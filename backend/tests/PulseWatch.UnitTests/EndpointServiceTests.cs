@@ -155,6 +155,9 @@ public sealed class EndpointServiceTests
         public Task<IReadOnlyList<MonitoredEndpoint>> ListAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<MonitoredEndpoint>>(Items.OrderBy(item => item.Name).ToList());
 
+        public Task<IReadOnlyList<MonitoredEndpoint>> ListActiveAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MonitoredEndpoint>>(Items.Where(item => item.IsActive).OrderBy(item => item.Name).ToList());
+
         public Task<(IReadOnlyList<MonitoredEndpoint> Items, int TotalCount)> ListPagedAsync(
             string? search,
             bool? isActive,

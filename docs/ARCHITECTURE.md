@@ -68,3 +68,5 @@ API / Worker
 - Parameterized SQL through Dapper repositories in Infrastructure
 - Application services depend on repository and unit-of-work interfaces
 - Registered monitoring URLs are limited to HTTP/HTTPS and blocked from localhost and private network targets
+- Telemetry ingestion accepts validated one-minute observations from the simulator or a future monitoring probe
+- The worker generates deterministic simulated metrics and skips buckets that already exist

@@ -95,6 +95,6 @@ Dashboard: [http://localhost:4200](http://localhost:4200)
 
 ## Current status
 
-The solution structure, configuration, schema, persistence layer, health API, endpoint management APIs, and dashboard shell are in place. Telemetry collection is the next module.
+The solution structure, configuration, schema, persistence layer, health API, endpoint management APIs, telemetry simulation, and dashboard shell are in place. Historical metrics retrieval is the next module.
 
 See [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

@@ -73,6 +73,21 @@ public sealed class MonitoredEndpointRepository : IMonitoredEndpointRepository
         return rows.AsList();
     }
 
+    public async Task<IReadOnlyList<MonitoredEndpoint>> ListActiveAsync(CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT Id, Name, BaseUrl, HttpMethod, Description, IsActive, CreatedAt, UpdatedAt
+            FROM dbo.MonitoredEndpoint
+            WHERE IsActive = 1
+            ORDER BY Name
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var rows = await lease.Connection.QueryAsync<MonitoredEndpoint>(
+            new CommandDefinition(sql, transaction: lease.Transaction, cancellationToken: cancellationToken));
+        return rows.AsList();
+    }
+
     public async Task<(IReadOnlyList<MonitoredEndpoint> Items, int TotalCount)> ListPagedAsync(
         string? search,
         bool? isActive,

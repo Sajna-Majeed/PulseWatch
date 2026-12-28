@@ -8,6 +8,7 @@ public interface IMonitoredEndpointRepository
     Task<MonitoredEndpoint?> GetByNameAsync(string name, CancellationToken cancellationToken = default);
     Task<MonitoredEndpoint?> GetByUrlAndMethodAsync(string baseUrl, string httpMethod, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MonitoredEndpoint>> ListAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MonitoredEndpoint>> ListActiveAsync(CancellationToken cancellationToken = default);
     Task<(IReadOnlyList<MonitoredEndpoint> Items, int TotalCount)> ListPagedAsync(
         string? search,
         bool? isActive,

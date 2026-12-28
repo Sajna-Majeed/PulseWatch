@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.Data.SqlClient;
 using PulseWatch.Application.Abstractions.Persistence;
 using PulseWatch.Domain.Entities;
 
@@ -27,6 +28,37 @@ public sealed class MetricBucketRepository : IMetricBucketRepository
         await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
         await lease.Connection.ExecuteAsync(
             new CommandDefinition(sql, bucket, lease.Transaction, cancellationToken: cancellationToken));
+    }
+
+    public async Task<bool> InsertIfMissingAsync(MetricBucket bucket, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            IF NOT EXISTS (
+                SELECT 1
+                FROM dbo.MetricBucket
+                WHERE EndpointId = @EndpointId AND BucketTime = @BucketTime
+            )
+            BEGIN
+                INSERT INTO dbo.MetricBucket
+                    (EndpointId, BucketTime, RequestCount, SuccessCount, ErrorCount,
+                     AvgResponseMs, MaxResponseMs, P95ResponseMs, Http5xxCount, CreatedAt)
+                VALUES
+                    (@EndpointId, @BucketTime, @RequestCount, @SuccessCount, @ErrorCount,
+                     @AvgResponseMs, @MaxResponseMs, @P95ResponseMs, @Http5xxCount, @CreatedAt);
+            END
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        try
+        {
+            var affected = await lease.Connection.ExecuteAsync(
+                new CommandDefinition(sql, bucket, lease.Transaction, cancellationToken: cancellationToken));
+            return affected > 0;
+        }
+        catch (SqlException ex) when (ex.Number is 2601 or 2627)
+        {
+            return false;
+        }
     }
 
     public async Task<MetricBucket?> GetAsync(Guid endpointId, DateTime bucketTime, CancellationToken cancellationToken = default)
@@ -74,5 +106,18 @@ public sealed class MetricBucketRepository : IMetricBucketRepository
                 lease.Transaction,
                 cancellationToken: cancellationToken));
         return rows.AsList();
+    }
+
+    public async Task<DateTime?> GetLatestBucketTimeAsync(Guid endpointId, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT MAX(BucketTime)
+            FROM dbo.MetricBucket
+            WHERE EndpointId = @EndpointId
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        return await lease.Connection.ExecuteScalarAsync<DateTime?>(
+            new CommandDefinition(sql, new { EndpointId = endpointId }, lease.Transaction, cancellationToken: cancellationToken));
     }
 }

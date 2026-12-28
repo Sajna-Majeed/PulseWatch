@@ -5,7 +5,9 @@ namespace PulseWatch.Application.Abstractions.Persistence;
 public interface IMetricBucketRepository
 {
     Task InsertAsync(MetricBucket bucket, CancellationToken cancellationToken = default);
+    Task<bool> InsertIfMissingAsync(MetricBucket bucket, CancellationToken cancellationToken = default);
     Task<MetricBucket?> GetAsync(Guid endpointId, DateTime bucketTime, CancellationToken cancellationToken = default);
+    Task<DateTime?> GetLatestBucketTimeAsync(Guid endpointId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MetricBucket>> ListAsync(
         Guid endpointId,
         DateTime fromUtc,

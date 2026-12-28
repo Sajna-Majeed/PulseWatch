@@ -31,6 +31,24 @@ public sealed class PersistenceTests : IClassFixture<PersistenceFixture>
     }
 
     [Fact]
+    public async Task MetricBucketRepository_InsertIfMissing_IsIdempotent()
+    {
+        var endpoints = _fixture.GetRequiredService<IMonitoredEndpointRepository>();
+        var buckets = _fixture.GetRequiredService<IMetricBucketRepository>();
+        var endpoint = CreateEndpoint();
+        var bucketTime = TruncateToMinute(DateTime.UtcNow);
+        var bucket = CreateBucket(endpoint.Id, bucketTime);
+
+        await endpoints.InsertAsync(endpoint);
+
+        Assert.True(await buckets.InsertIfMissingAsync(bucket));
+        Assert.False(await buckets.InsertIfMissingAsync(bucket));
+        Assert.NotNull(await buckets.GetAsync(endpoint.Id, bucketTime));
+
+        await CleanupEndpointAsync(endpoint.Id);
+    }
+
+    [Fact]
     public async Task MetricBucketRepository_RejectsDuplicateMinuteBucket()
     {
         var endpoints = _fixture.GetRequiredService<IMonitoredEndpointRepository>();
