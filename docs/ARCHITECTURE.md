@@ -65,4 +65,5 @@ API / Worker
 - UTC timestamps
 - Configuration through `appsettings` and environment variables
 - Cancellation tokens on asynchronous operations
-- Parameterized SQL through Dapper
+- Parameterized SQL through Dapper repositories in Infrastructure
+- Application services depend on repository and unit-of-work interfaces

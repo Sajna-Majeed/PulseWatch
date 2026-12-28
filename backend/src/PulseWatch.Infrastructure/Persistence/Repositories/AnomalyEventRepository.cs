@@ -1,0 +1,88 @@
+using Dapper;
+using PulseWatch.Application.Abstractions.Persistence;
+using PulseWatch.Domain.Entities;
+
+namespace PulseWatch.Infrastructure.Persistence.Repositories;
+
+public sealed class AnomalyEventRepository : IAnomalyEventRepository
+{
+    private readonly ISqlConnectionFactory _connectionFactory;
+
+    public AnomalyEventRepository(ISqlConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<bool> ExistsAsync(
+        Guid endpointId,
+        DateTime observationTime,
+        string metricName,
+        string detectionSource,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT CASE WHEN EXISTS (
+                SELECT 1
+                FROM dbo.AnomalyEvent
+                WHERE EndpointId = @EndpointId
+                  AND ObservationTime = @ObservationTime
+                  AND MetricName = @MetricName
+                  AND DetectionSource = @DetectionSource
+            ) THEN 1 ELSE 0 END
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var exists = await lease.Connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(
+                sql,
+                new
+                {
+                    EndpointId = endpointId,
+                    ObservationTime = observationTime,
+                    MetricName = metricName,
+                    DetectionSource = detectionSource
+                },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+        return exists == 1;
+    }
+
+    public async Task InsertAsync(AnomalyEvent anomalyEvent, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            INSERT INTO dbo.AnomalyEvent
+                (Id, EndpointId, ModelRunId, DetectedAt, ObservationTime, MetricName,
+                 ObservedValue, AnomalyScore, Severity, Description, Status, DetectionSource)
+            VALUES
+                (@Id, @EndpointId, @ModelRunId, @DetectedAt, @ObservationTime, @MetricName,
+                 @ObservedValue, @AnomalyScore, @Severity, @Description, @Status, @DetectionSource)
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        await lease.Connection.ExecuteAsync(
+            new CommandDefinition(sql, anomalyEvent, lease.Transaction, cancellationToken: cancellationToken));
+    }
+
+    public async Task<IReadOnlyList<AnomalyEvent>> ListRecentAsync(
+        Guid? endpointId,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT TOP (@Take) Id, EndpointId, ModelRunId, DetectedAt, ObservationTime, MetricName,
+                   ObservedValue, AnomalyScore, Severity, Description, Status, DetectionSource
+            FROM dbo.AnomalyEvent
+            WHERE @EndpointId IS NULL OR EndpointId = @EndpointId
+            ORDER BY DetectedAt DESC
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var rows = await lease.Connection.QueryAsync<AnomalyEvent>(
+            new CommandDefinition(
+                sql,
+                new { EndpointId = endpointId, Take = take },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+        return rows.AsList();
+    }
+}

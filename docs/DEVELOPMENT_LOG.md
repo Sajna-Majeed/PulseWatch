@@ -31,3 +31,10 @@ Endpoint management, after approval.
 ## 2026-12-28 — PROMPT 00 verification
 
 Initialization was already present. This pass inspected the environment, confirmed project references, Swagger, `GET /api/health`, documentation, and builds. No business modules were implemented.
+
+## 2026-12-28 — PROMPT 01 database and persistence
+
+- Aligned table columns with the PROMPT 01 design.
+- Added Dapper repositories, a connection factory lease, and transactional unit of work.
+- Added development seed data and persistence integration tests.
+- Documented the ER diagram and database creation steps.

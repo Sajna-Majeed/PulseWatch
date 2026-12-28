@@ -1,59 +1,130 @@
 # Database design
 
-PulseWatch uses SQL Server and Dapper. Schema scripts live in `database/schema`.
+PulseWatch uses SQL Server and Dapper. Schema scripts live in `database/schema`, migrations in `database/migrations`, and development seed data in `database/seed`.
+
+All `DATETIME2` columns store UTC values.
+
+## ER diagram
+
+```mermaid
+erDiagram
+    MonitoredEndpoint ||--o{ MetricBucket : records
+    MonitoredEndpoint ||--o{ ModelRun : trains
+    MonitoredEndpoint ||--o{ AnomalyEvent : raises
+    MonitoredEndpoint ||--o{ ForecastResult : forecasts
+    ModelRun ||--o{ AnomalyEvent : detects
+    ModelRun ||--o{ ForecastResult : produces
+
+    MonitoredEndpoint {
+        uniqueidentifier Id PK
+        nvarchar Name UK
+        nvarchar BaseUrl
+        varchar HttpMethod
+        nvarchar Description
+        bit IsActive
+        datetime2 CreatedAt
+        datetime2 UpdatedAt
+    }
+
+    MetricBucket {
+        bigint Id PK
+        uniqueidentifier EndpointId FK
+        datetime2 BucketTime
+        int RequestCount
+        int SuccessCount
+        int ErrorCount
+        decimal AvgResponseMs
+        decimal MaxResponseMs
+        decimal P95ResponseMs
+        int Http5xxCount
+        datetime2 CreatedAt
+    }
+
+    ModelRun {
+        uniqueidentifier Id PK
+        varchar ModelType
+        int ModelVersion
+        nvarchar ModelPath
+        datetime2 TrainingStartedAt
+        datetime2 TrainingCompletedAt
+        int TrainingRecordCount
+        nvarchar EvaluationMetrics
+        varchar Status
+        bit IsActive
+        uniqueidentifier EndpointId FK
+        datetime2 CreatedAt
+    }
+
+    AnomalyEvent {
+        uniqueidentifier Id PK
+        uniqueidentifier EndpointId FK
+        uniqueidentifier ModelRunId FK
+        datetime2 DetectedAt
+        datetime2 ObservationTime
+        varchar MetricName
+        float ObservedValue
+        float AnomalyScore
+        varchar Severity
+        nvarchar Description
+        varchar Status
+        varchar DetectionSource
+    }
+
+    ForecastResult {
+        bigint Id PK
+        uniqueidentifier EndpointId FK
+        uniqueidentifier ModelRunId FK
+        datetime2 ForecastTime
+        float PredictedRequestCount
+        float LowerBound
+        float UpperBound
+        datetime2 CreatedAt
+        int ActualRequestCount
+        datetime2 EvaluatedAt
+    }
+```
 
 ## Tables
 
 ### MonitoredEndpoint
 
-Registered APIs under observation.
-
-| Column | Type | Notes |
-| --- | --- | --- |
-| Id | UNIQUEIDENTIFIER | Primary key |
-| Name | NVARCHAR(200) | Unique |
-| Url | NVARCHAR(2048) | Target URL |
-| HttpMethod | VARCHAR(10) | Constrained HTTP verb |
-| Description | NVARCHAR(1000) | Optional |
-| IsEnabled | BIT | Monitoring flag |
-| CreatedAtUtc / UpdatedAtUtc | DATETIME2(3) | UTC |
+Registered APIs under observation. `Name` is unique. `IsActive` controls whether monitoring is enabled.
 
 ### MetricBucket
 
-One aggregated observation per endpoint per minute.
-
-| Column | Type | Notes |
-| --- | --- | --- |
-| Id | BIGINT IDENTITY | Primary key |
-| EndpointId | UNIQUEIDENTIFIER | FK to MonitoredEndpoint |
-| BucketStartUtc | DATETIME2(0) | Minute boundary, unique with EndpointId |
-| RequestCount | INT | Total requests |
-| SuccessfulRequestCount | INT | Successful requests |
-| FailedRequestCount | INT | Failed requests |
-| AverageResponseTimeMs | DECIMAL(12,3) | Mean latency |
-| MaxResponseTimeMs | DECIMAL(12,3) | Maximum latency |
-| P95ResponseTimeMs | DECIMAL(12,3) | 95th percentile latency |
-| Http5xxCount | INT | Server error count |
-| CreatedAtUtc | DATETIME2(3) | UTC insert time |
-
-Missing intervals are not stored as zero-traffic rows. Forecasting and analytics must treat absent buckets as missing data.
+One aggregated observation per endpoint per minute. `UQ_MetricBucket_Endpoint_BucketTime` enforces that rule. `BucketTime` must fall on a minute boundary. Missing intervals are not stored as zero-traffic rows.
 
 ### ModelRun
 
-Training history and evaluation metadata.
-
-Internal artifact file names may be stored, but public APIs must not return filesystem paths.
+Training history and evaluation metadata. `ModelPath` is an internal storage location and must never be returned by public API responses.
 
 ### AnomalyEvent
 
-Detected events from ML models or threshold rules. A uniqueness constraint on endpoint, observation timestamp, metric, and detection source prevents duplicate events for the same detection.
+Detected events. `Status` tracks Open, Acknowledged, or Resolved. `DetectionSource` distinguishes ML detections from threshold alerts. The unique constraint on endpoint, observation time, metric, and detection source prevents duplicate events.
 
 ### ForecastResult
 
-Predicted request counts for future one-minute intervals, later evaluated against actual observations.
+Predicted request counts for future one-minute intervals. `ActualRequestCount` and `EvaluatedAt` are filled when the matching observation becomes available.
+
+## Create the database
+
+From the repository root, using SQL authentication:
+
+```powershell
+powershell -File database/schema/apply-schema.ps1 -Server ".\SQLEXPRESS" -User "sa" -Password "<password>"
+```
+
+Using Windows authentication:
+
+```powershell
+powershell -File database/schema/apply-schema.ps1 -Server ".\SQLEXPRESS"
+```
+
+The script creates the database if needed, applies the PROMPT 01 migration, creates tables, and loads development seed data.
 
 ## Conventions
 
 - Primary keys, foreign keys, check constraints, and indexes are defined in `002_create_tables.sql`.
-- Queries must be parameterized.
-- Generic repository wrappers are avoided unless they clearly reduce duplication.
+- Queries are parameterized and live in Infrastructure repositories.
+- Application services depend on repository interfaces, not SQL.
+- `ModelPath` stays inside persistence and ML storage. Public contracts must not expose it.

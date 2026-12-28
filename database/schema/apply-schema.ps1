@@ -1,13 +1,22 @@
 param(
-    [string]$Server = "localhost"
+    [string]$Server = ".\SQLEXPRESS",
+    [string]$User,
+    [string]$Password
 )
 
 $ErrorActionPreference = "Stop"
 $schemaRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$databaseRoot = Split-Path -Parent $schemaRoot
 
 function Invoke-SqlFile([string]$Path) {
     Write-Host "Running $Path"
-    & sqlcmd -S $Server -E -b -i $Path
+    if ([string]::IsNullOrWhiteSpace($User)) {
+        & sqlcmd -S $Server -E -b -i $Path
+    }
+    else {
+        & sqlcmd -S $Server -U $User -P $Password -b -i $Path
+    }
+
     if ($LASTEXITCODE -ne 0) {
         throw "sqlcmd failed for $Path with exit code $LASTEXITCODE."
     }
@@ -15,5 +24,7 @@ function Invoke-SqlFile([string]$Path) {
 
 Write-Host "Applying PulseWatch schema to $Server..."
 Invoke-SqlFile (Join-Path $schemaRoot "001_create_database.sql")
+Invoke-SqlFile (Join-Path $databaseRoot "migrations\001_prompt01_schema.sql")
 Invoke-SqlFile (Join-Path $schemaRoot "002_create_tables.sql")
-Write-Host "PulseWatch schema applied."
+Invoke-SqlFile (Join-Path $databaseRoot "seed\001_development_seed.sql")
+Write-Host "PulseWatch schema, migration, and seed data applied."

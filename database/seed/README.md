@@ -1,5 +1,5 @@
 # Seed data
 
-Optional development seed scripts will be added with endpoint management and telemetry simulation.
+`001_development_seed.sql` inserts three development endpoints and ten one-minute metric buckets for the Payments API.
 
-The MVP uses simulated telemetry rather than production traffic.
+The script is safe to re-run. It does not insert model runs, anomaly events, or forecast results.

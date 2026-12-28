@@ -50,6 +50,12 @@ PulseWatch/
 From the repository root:
 
 ```powershell
+powershell -File database/schema/apply-schema.ps1 -Server ".\SQLEXPRESS" -User "sa" -Password "<password>"
+```
+
+Windows authentication is also supported when the login can create and alter the `PulseWatch` database:
+
+```powershell
 powershell -File database/schema/apply-schema.ps1 -Server ".\SQLEXPRESS"
 ```
 
@@ -89,6 +95,6 @@ Dashboard: [http://localhost:4200](http://localhost:4200)
 
 ## Current status
 
-The solution structure, configuration, schema, health API, and dashboard shell are in place. Endpoint management is the next module.
+The solution structure, configuration, schema, persistence layer, health API, and dashboard shell are in place. Endpoint management is the next module.
 
 See [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

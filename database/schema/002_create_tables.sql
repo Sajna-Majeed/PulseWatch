@@ -1,6 +1,6 @@
 -- PulseWatch initial schema
--- All timestamps are UTC.
--- Safe to re-run: objects are created only when missing.
+-- All DATETIME2 values are UTC.
+-- Safe to re-run on a fresh database: objects are created only when missing.
 
 USE [PulseWatch];
 GO
@@ -11,12 +11,12 @@ BEGIN
     (
         Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_MonitoredEndpoint PRIMARY KEY DEFAULT NEWSEQUENTIALID(),
         Name NVARCHAR(200) NOT NULL,
-        Url NVARCHAR(2048) NOT NULL,
+        BaseUrl NVARCHAR(2048) NOT NULL,
         HttpMethod VARCHAR(10) NOT NULL,
         Description NVARCHAR(1000) NULL,
-        IsEnabled BIT NOT NULL CONSTRAINT DF_MonitoredEndpoint_IsEnabled DEFAULT (1),
-        CreatedAtUtc DATETIME2(3) NOT NULL CONSTRAINT DF_MonitoredEndpoint_CreatedAtUtc DEFAULT (SYSUTCDATETIME()),
-        UpdatedAtUtc DATETIME2(3) NOT NULL CONSTRAINT DF_MonitoredEndpoint_UpdatedAtUtc DEFAULT (SYSUTCDATETIME()),
+        IsActive BIT NOT NULL CONSTRAINT DF_MonitoredEndpoint_IsActive DEFAULT (1),
+        CreatedAt DATETIME2(3) NOT NULL CONSTRAINT DF_MonitoredEndpoint_CreatedAt DEFAULT (SYSUTCDATETIME()),
+        UpdatedAt DATETIME2(3) NOT NULL CONSTRAINT DF_MonitoredEndpoint_UpdatedAt DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT UQ_MonitoredEndpoint_Name UNIQUE (Name),
         CONSTRAINT CK_MonitoredEndpoint_HttpMethod CHECK (HttpMethod IN ('GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'))
     );
@@ -29,33 +29,34 @@ BEGIN
     (
         Id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MetricBucket PRIMARY KEY,
         EndpointId UNIQUEIDENTIFIER NOT NULL,
-        BucketStartUtc DATETIME2(0) NOT NULL,
+        BucketTime DATETIME2(0) NOT NULL,
         RequestCount INT NOT NULL,
-        SuccessfulRequestCount INT NOT NULL,
-        FailedRequestCount INT NOT NULL,
-        AverageResponseTimeMs DECIMAL(12,3) NOT NULL,
-        MaxResponseTimeMs DECIMAL(12,3) NOT NULL,
-        P95ResponseTimeMs DECIMAL(12,3) NOT NULL,
+        SuccessCount INT NOT NULL,
+        ErrorCount INT NOT NULL,
+        AvgResponseMs DECIMAL(12,3) NOT NULL,
+        MaxResponseMs DECIMAL(12,3) NOT NULL,
+        P95ResponseMs DECIMAL(12,3) NOT NULL,
         Http5xxCount INT NOT NULL,
-        CreatedAtUtc DATETIME2(3) NOT NULL CONSTRAINT DF_MetricBucket_CreatedAtUtc DEFAULT (SYSUTCDATETIME()),
+        CreatedAt DATETIME2(3) NOT NULL CONSTRAINT DF_MetricBucket_CreatedAt DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT FK_MetricBucket_MonitoredEndpoint FOREIGN KEY (EndpointId) REFERENCES dbo.MonitoredEndpoint (Id),
-        CONSTRAINT UQ_MetricBucket_Endpoint_Bucket UNIQUE (EndpointId, BucketStartUtc),
+        CONSTRAINT UQ_MetricBucket_Endpoint_BucketTime UNIQUE (EndpointId, BucketTime),
+        CONSTRAINT CK_MetricBucket_Minute CHECK (BucketTime = DATEADD(MINUTE, DATEDIFF(MINUTE, 0, BucketTime), 0)),
         CONSTRAINT CK_MetricBucket_Counts CHECK (
             RequestCount >= 0
-            AND SuccessfulRequestCount >= 0
-            AND FailedRequestCount >= 0
+            AND SuccessCount >= 0
+            AND ErrorCount >= 0
             AND Http5xxCount >= 0
-            AND SuccessfulRequestCount + FailedRequestCount = RequestCount
+            AND SuccessCount + ErrorCount = RequestCount
         ),
         CONSTRAINT CK_MetricBucket_ResponseTimes CHECK (
-            AverageResponseTimeMs >= 0
-            AND MaxResponseTimeMs >= 0
-            AND P95ResponseTimeMs >= 0
+            AvgResponseMs >= 0
+            AND MaxResponseMs >= 0
+            AND P95ResponseMs >= 0
         )
     );
 
-    CREATE INDEX IX_MetricBucket_Endpoint_BucketStartUtc
-        ON dbo.MetricBucket (EndpointId, BucketStartUtc DESC);
+    CREATE INDEX IX_MetricBucket_Endpoint_BucketTime
+        ON dbo.MetricBucket (EndpointId, BucketTime DESC);
 END
 GO
 
@@ -65,29 +66,26 @@ BEGIN
     (
         Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_ModelRun PRIMARY KEY DEFAULT NEWSEQUENTIALID(),
         ModelType VARCHAR(50) NOT NULL,
-        Version INT NOT NULL,
+        ModelVersion INT NOT NULL,
+        ModelPath NVARCHAR(500) NULL,
+        TrainingStartedAt DATETIME2(3) NOT NULL,
+        TrainingCompletedAt DATETIME2(3) NULL,
+        TrainingRecordCount INT NULL,
+        EvaluationMetrics NVARCHAR(MAX) NULL,
         Status VARCHAR(30) NOT NULL,
-        TrainingStartedAtUtc DATETIME2(3) NOT NULL,
-        TrainingCompletedAtUtc DATETIME2(3) NULL,
-        DatasetStartUtc DATETIME2(3) NULL,
-        DatasetEndUtc DATETIME2(3) NULL,
-        ObservationCount INT NULL,
-        EndpointId UNIQUEIDENTIFIER NULL,
-        EvaluationMetricsJson NVARCHAR(MAX) NULL,
         IsActive BIT NOT NULL CONSTRAINT DF_ModelRun_IsActive DEFAULT (0),
-        ArtifactFileName NVARCHAR(260) NULL,
-        FailureReason NVARCHAR(2000) NULL,
-        CreatedAtUtc DATETIME2(3) NOT NULL CONSTRAINT DF_ModelRun_CreatedAtUtc DEFAULT (SYSUTCDATETIME()),
+        EndpointId UNIQUEIDENTIFIER NULL,
+        CreatedAt DATETIME2(3) NOT NULL CONSTRAINT DF_ModelRun_CreatedAt DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT FK_ModelRun_MonitoredEndpoint FOREIGN KEY (EndpointId) REFERENCES dbo.MonitoredEndpoint (Id),
-        CONSTRAINT UQ_ModelRun_Type_Endpoint_Version UNIQUE (ModelType, EndpointId, Version),
+        CONSTRAINT UQ_ModelRun_Type_Endpoint_Version UNIQUE (ModelType, EndpointId, ModelVersion),
         CONSTRAINT CK_ModelRun_ModelType CHECK (ModelType IN ('ResponseTimeAnomaly', 'TrafficAnomaly', 'TrafficForecast')),
         CONSTRAINT CK_ModelRun_Status CHECK (Status IN ('Pending', 'Training', 'Succeeded', 'Failed')),
-        CONSTRAINT CK_ModelRun_Version CHECK (Version > 0)
+        CONSTRAINT CK_ModelRun_ModelVersion CHECK (ModelVersion > 0)
     );
 
     CREATE INDEX IX_ModelRun_Type_Active
         ON dbo.ModelRun (ModelType, IsActive)
-        INCLUDE (Version, Status, TrainingCompletedAtUtc);
+        INCLUDE (ModelVersion, Status, TrainingCompletedAt);
 END
 GO
 
@@ -97,23 +95,25 @@ BEGIN
     (
         Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_AnomalyEvent PRIMARY KEY DEFAULT NEWSEQUENTIALID(),
         EndpointId UNIQUEIDENTIFIER NOT NULL,
-        DetectedAtUtc DATETIME2(3) NOT NULL CONSTRAINT DF_AnomalyEvent_DetectedAtUtc DEFAULT (SYSUTCDATETIME()),
-        ObservationTimestampUtc DATETIME2(0) NOT NULL,
+        ModelRunId UNIQUEIDENTIFIER NULL,
+        DetectedAt DATETIME2(3) NOT NULL CONSTRAINT DF_AnomalyEvent_DetectedAt DEFAULT (SYSUTCDATETIME()),
+        ObservationTime DATETIME2(0) NOT NULL,
         MetricName VARCHAR(50) NOT NULL,
         ObservedValue FLOAT NOT NULL,
         AnomalyScore FLOAT NOT NULL,
-        DetectionSource VARCHAR(30) NOT NULL,
-        ModelRunId UNIQUEIDENTIFIER NULL,
         Severity VARCHAR(20) NULL,
         Description NVARCHAR(1000) NULL,
+        Status VARCHAR(30) NOT NULL CONSTRAINT DF_AnomalyEvent_Status DEFAULT ('Open'),
+        DetectionSource VARCHAR(30) NOT NULL CONSTRAINT DF_AnomalyEvent_DetectionSource DEFAULT ('MlModel'),
         CONSTRAINT FK_AnomalyEvent_MonitoredEndpoint FOREIGN KEY (EndpointId) REFERENCES dbo.MonitoredEndpoint (Id),
         CONSTRAINT FK_AnomalyEvent_ModelRun FOREIGN KEY (ModelRunId) REFERENCES dbo.ModelRun (Id),
-        CONSTRAINT UQ_AnomalyEvent_Dedup UNIQUE (EndpointId, ObservationTimestampUtc, MetricName, DetectionSource),
+        CONSTRAINT UQ_AnomalyEvent_Dedup UNIQUE (EndpointId, ObservationTime, MetricName, DetectionSource),
+        CONSTRAINT CK_AnomalyEvent_Status CHECK (Status IN ('Open', 'Acknowledged', 'Resolved')),
         CONSTRAINT CK_AnomalyEvent_DetectionSource CHECK (DetectionSource IN ('MlModel', 'Threshold'))
     );
 
-    CREATE INDEX IX_AnomalyEvent_Endpoint_DetectedAtUtc
-        ON dbo.AnomalyEvent (EndpointId, DetectedAtUtc DESC);
+    CREATE INDEX IX_AnomalyEvent_Endpoint_DetectedAt
+        ON dbo.AnomalyEvent (EndpointId, DetectedAt DESC);
 END
 GO
 
@@ -122,21 +122,22 @@ BEGIN
     CREATE TABLE dbo.ForecastResult
     (
         Id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ForecastResult PRIMARY KEY,
-        ModelRunId UNIQUEIDENTIFIER NOT NULL,
         EndpointId UNIQUEIDENTIFIER NOT NULL,
-        ForecastGeneratedAtUtc DATETIME2(3) NOT NULL,
-        TargetTimestampUtc DATETIME2(0) NOT NULL,
+        ModelRunId UNIQUEIDENTIFIER NOT NULL,
+        ForecastTime DATETIME2(0) NOT NULL,
         PredictedRequestCount FLOAT NOT NULL,
         LowerBound FLOAT NULL,
         UpperBound FLOAT NULL,
+        CreatedAt DATETIME2(3) NOT NULL CONSTRAINT DF_ForecastResult_CreatedAt DEFAULT (SYSUTCDATETIME()),
         ActualRequestCount INT NULL,
-        EvaluatedAtUtc DATETIME2(3) NULL,
+        EvaluatedAt DATETIME2(3) NULL,
         CONSTRAINT FK_ForecastResult_ModelRun FOREIGN KEY (ModelRunId) REFERENCES dbo.ModelRun (Id),
         CONSTRAINT FK_ForecastResult_MonitoredEndpoint FOREIGN KEY (EndpointId) REFERENCES dbo.MonitoredEndpoint (Id),
-        CONSTRAINT UQ_ForecastResult_Run_Endpoint_Target UNIQUE (ModelRunId, EndpointId, TargetTimestampUtc)
+        CONSTRAINT UQ_ForecastResult_Run_Endpoint_Time UNIQUE (ModelRunId, EndpointId, ForecastTime),
+        CONSTRAINT CK_ForecastResult_Minute CHECK (ForecastTime = DATEADD(MINUTE, DATEDIFF(MINUTE, 0, ForecastTime), 0))
     );
 
-    CREATE INDEX IX_ForecastResult_Endpoint_Target
-        ON dbo.ForecastResult (EndpointId, TargetTimestampUtc DESC);
+    CREATE INDEX IX_ForecastResult_Endpoint_ForecastTime
+        ON dbo.ForecastResult (EndpointId, ForecastTime DESC);
 END
 GO
