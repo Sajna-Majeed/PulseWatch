@@ -2,6 +2,8 @@
 
 Base URL (development): `http://localhost:5080`
 
+Container deployment can also expose the API through the frontend origin, for example `http://localhost:8080/api`.
+
 All successful and failed responses use a consistent envelope:
 
 ```json
@@ -14,9 +16,32 @@ All successful and failed responses use a consistent envelope:
 }
 ```
 
-## Current endpoints
+Swagger UI is available at `/swagger` in Development. Production can enable it with `Swagger__Enabled=true`.
 
-### Endpoint management
+## Health
+
+### GET /api/health
+
+Returns API and database availability.
+
+```json
+{
+  "success": true,
+  "data": {
+    "status": "Healthy",
+    "api": "Healthy",
+    "database": "Healthy",
+    "timestampUtc": "2026-12-28T04:00:00Z"
+  },
+  "message": null,
+  "errors": [],
+  "timestampUtc": "2026-12-28T04:00:00Z"
+}
+```
+
+`status` is `Degraded` when SQL Server cannot be reached. The API process itself remains available.
+
+## Endpoint management
 
 | Method | Route | Success |
 | --- | --- | --- |
@@ -42,32 +67,18 @@ Delete is refused with `409 Conflict` when metric, anomaly, forecast, or model r
 
 Common error status codes: `400` validation, `404` missing endpoint, `409` duplicate or unsafe delete.
 
-### GET /api/health
+## Metrics
 
-Returns API and database availability.
+| Method | Route | Success |
+| --- | --- | --- |
+| GET | `/api/metrics/summary?endpointId=&fromUtc=&toUtc=` | 200 OK |
+| GET | `/api/metrics/history?endpointId=&fromUtc=&toUtc=` | 200 OK |
 
-```json
-{
-  "success": true,
-  "data": {
-    "status": "Healthy",
-    "api": "Healthy",
-    "database": "Healthy",
-    "timestampUtc": "2026-12-28T04:00:00Z"
-  },
-  "message": null,
-  "errors": [],
-  "timestampUtc": "2026-12-28T04:00:00Z"
-}
-```
+Summary returns total endpoints, active endpoints, total requests, average response time, error percentage, and anomaly count. History returns one-minute request counts, average response time, and error rate. If `endpointId` is omitted, history is aggregated across endpoints. The default window is the last 6 hours, and a requested range cannot exceed 7 days.
 
-`status` is `Degraded` when SQL Server cannot be reached. The API process itself remains available.
+Missing minutes are omitted. The API does not invent zero-traffic rows for gaps.
 
-Swagger UI is available in Development at `/swagger`.
-
-Telemetry is collected by the worker through `ITelemetryIngestionService`.
-
-### Anomaly detection
+## Anomaly detection
 
 | Method | Route | Success |
 | --- | --- | --- |
@@ -76,9 +87,7 @@ Telemetry is collected by the worker through `ITelemetryIngestionService`.
 
 `POST /api/anomalies/detect/{endpointId}` loads historical average response times, runs SSA spike detection, persists the model artifact and checkpoint, and stores new anomaly events. The response includes model metadata and counts. It does not include the model file path.
 
-Apply `database/migrations/002_prompt04_anomaly_model_version.sql` before using anomaly persistence on an existing `PulseWatch` database.
-
-### Traffic forecasting
+## Traffic forecasting
 
 | Method | Route | Success |
 | --- | --- | --- |
@@ -90,7 +99,9 @@ Apply `database/migrations/002_prompt04_anomaly_model_version.sql` before using 
 
 `GET /api/forecasts/{endpointId}` returns the latest stored forecast. `GET /api/forecasts/{endpointId}/evaluation` returns MAE, RMSE, MAPE when defined, and the recent-average baseline metrics.
 
-### Model management
+An open Pending or Training job for the same endpoint and model type returns `409 Conflict`.
+
+## Model management
 
 | Method | Route | Success |
 | --- | --- | --- |
@@ -104,25 +115,16 @@ Apply `database/migrations/002_prompt04_anomaly_model_version.sql` before using 
 
 ```json
 {
-  "endpointId": "00000000-0000-0000-0000-000000000000",
+  "endpointId": "11111111-1111-1111-1111-111111111111",
   "modelType": "TrafficForecast"
 }
 ```
 
 `modelType` is `ResponseTimeAnomaly` or `TrafficForecast`. The request creates a pending model version and returns immediately. A background processor claims the job, trains it, and activates it only after the versioned artifact can be loaded. Failed or incomplete jobs stay inactive, so the previous active model remains in use. Responses include version, status, timestamps, dataset size, and evaluation data. They omit artifact paths.
 
-### Metrics
-
-| Method | Route | Success |
-| --- | --- | --- |
-| GET | `/api/metrics/summary?endpointId=&fromUtc=&toUtc=` | 200 OK |
-| GET | `/api/metrics/history?endpointId=&fromUtc=&toUtc=` | 200 OK |
-
-Summary returns total endpoints, active endpoints, total requests, average response time, error percentage, and anomaly count. History returns one-minute request counts, average response time, and error rate. If `endpointId` is omitted, history is aggregated across endpoints. The default window is the last 6 hours, and a requested range cannot exceed 7 days.
-
 ## Telemetry simulation
 
-Configure the worker `TelemetrySimulation` section:
+Telemetry is collected by the worker through `ITelemetryIngestionService`. Configure the worker `TelemetrySimulation` section or the matching environment variables:
 
 - `Enabled`
 - `RandomSeed`
@@ -132,3 +134,12 @@ Configure the worker `TelemetrySimulation` section:
 - `CycleScenarios` and `ScenarioDurationMinutes`
 
 Each active endpoint receives at most one metric bucket per UTC minute.
+
+## Configuration
+
+| Setting | Environment variable |
+| --- | --- |
+| SQL connection | `ConnectionStrings__PulseWatch` |
+| CORS origins | `Cors__AllowedOrigins__0` |
+| Model storage | `ModelStorage__RootPath` |
+| Swagger | `Swagger__Enabled` |

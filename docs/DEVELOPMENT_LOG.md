@@ -98,3 +98,12 @@ Initialization was already present. This pass inspected the environment, confirm
 - Built the .NET solution and ran unit, ML, integration, and Angular tests.
 - Fixed IPv4-mapped URL blocking, cancelled-request handling, request-log status codes, endpoint search escaping, missing query indexes, unknown frontend routes, and endpoint form errors.
 - Recorded measured ML holdout results and remaining gaps in `docs/QUALITY_REVIEW.md`.
+
+## 2026-12-28 — PROMPT 10 portfolio preparation and deployment
+
+- Completed the portfolio README and the specification, architecture, database, API, and ML documents.
+- Added environment-based deployment configuration for the Angular frontend, API, worker, SQL Server, and model artifact storage.
+- Added a local start script and optional Docker Compose files. Secrets remain in gitignored local files or `.env`.
+- Updated telemetry collection so the worker fills missing minutes in the catch-up window, which makes a fresh demo forecastable.
+- Verified `scripts/start-local.ps1`: health Healthy, dashboard live, forecasts trained, and screenshots captured under `docs/screenshots`.
+- Docker Compose files are included. Docker was not installed on the verification machine, so the local Windows procedure is the executed path.

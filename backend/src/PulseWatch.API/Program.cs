@@ -73,7 +73,7 @@ try
     app.UseSerilogRequestLogging();
     app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-    if (app.Environment.IsDevelopment())
+    if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Swagger:Enabled", false))
     {
         app.UseSwagger();
         app.UseSwaggerUI();
@@ -81,7 +81,7 @@ try
 
     app.UseCors("Frontend");
 
-    if (!app.Environment.IsDevelopment())
+    if (!app.Environment.IsDevelopment() && app.Configuration.GetValue("HttpsRedirection:Enabled", false))
     {
         app.UseHttpsRedirection();
     }

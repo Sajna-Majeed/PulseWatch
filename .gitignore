@@ -25,6 +25,7 @@ backend/artifacts/**
 **/appsettings.*.local.json
 **/.env
 **/.env.*
+!**/.env.example
 **/secrets.json
 
 # Node / Angular
@@ -36,6 +37,9 @@ npm-debug.log*
 # Test
 **/TestResults/
 **/coverage/
+
+# Local run state
+.run/
 
 # OS
 Thumbs.db

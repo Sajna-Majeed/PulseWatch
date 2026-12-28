@@ -67,6 +67,13 @@ public sealed class Worker : BackgroundService
             {
                 await detection.DetectResponseTimeAsync(endpoint.Id, stoppingToken);
             }
+            catch (PulseWatch.Application.Common.Exceptions.ValidationException ex)
+            {
+                _logger.LogInformation(
+                    "Response-time detection skipped for endpoint {EndpointId}: {Reason}",
+                    endpoint.Id,
+                    string.Join(" ", ex.Errors));
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex, "Response-time detection skipped for endpoint {EndpointId}", endpoint.Id);

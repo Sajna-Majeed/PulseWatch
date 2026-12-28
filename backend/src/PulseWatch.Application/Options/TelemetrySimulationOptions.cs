@@ -7,7 +7,7 @@ public sealed class TelemetrySimulationOptions
     public bool Enabled { get; set; } = true;
     public int RandomSeed { get; set; } = 20261228;
     public int IntervalSeconds { get; set; } = 60;
-    public int MaxCatchUpMinutes { get; set; } = 30;
+    public int MaxCatchUpMinutes { get; set; } = 180;
     public string Scenario { get; set; } = TelemetryScenarios.Normal;
     public bool CycleScenarios { get; set; } = true;
     public int ScenarioDurationMinutes { get; set; } = 15;

@@ -107,6 +107,17 @@ Detected events. `Status` tracks Open, Acknowledged, or Resolved. `DetectionSour
 
 Predicted request counts for future one-minute intervals. Each training run stores one row per forecast minute, including lower and upper prediction bounds when confidence intervals are enabled. `ActualRequestCount` and `EvaluatedAt` are filled when the matching observation becomes available.
 
+## Indexes
+
+| Index | Purpose |
+| --- | --- |
+| `IX_MetricBucket_Endpoint_BucketTime` | Endpoint history ordered by minute |
+| `IX_MetricBucket_BucketTime` | Dashboard range queries across endpoints |
+| `IX_ModelRun_Type_Active` | Active model lookup by type |
+| `IX_AnomalyEvent_Endpoint_DetectedAt` | Endpoint anomaly history |
+| `IX_AnomalyEvent_DetectedAt` | Dashboard anomaly counts by time |
+| `IX_ForecastResult_Endpoint_ForecastTime` | Latest forecast retrieval |
+
 ## Create the database
 
 From the repository root, using SQL authentication:
@@ -121,11 +132,15 @@ Using Windows authentication:
 powershell -File database/schema/apply-schema.ps1 -Server ".\SQLEXPRESS"
 ```
 
-The script creates the database if needed, applies the PROMPT 01 migration, creates tables, and loads development seed data.
+The script creates the database if needed, applies migrations, creates tables, adds query indexes, and loads development seed data. Apply order is listed in `database/migrations/README.md`.
+
+Container deployment applies the same scripts through `deploy/sql-init.sh`.
+
+The API and worker read `ConnectionStrings:PulseWatch`. Override it with `ConnectionStrings__PulseWatch`. Do not commit SQL passwords.
 
 ## Conventions
 
-- Primary keys, foreign keys, check constraints, and indexes are defined in `002_create_tables.sql`.
+- Primary keys, foreign keys, check constraints, and indexes are defined in `002_create_tables.sql` and later migrations.
 - Queries are parameterized and live in Infrastructure repositories.
 - Application services depend on repository interfaces, not SQL.
 - `ModelPath` stays inside persistence and ML storage. Public contracts must not expose it.

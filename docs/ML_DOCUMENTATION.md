@@ -127,11 +127,21 @@ Worker and API read `ResponseTimeAnomalyDetection`:
 - `LookbackMinutes`
 - severity p-value thresholds
 
+Artifact storage is configured with `ModelStorage:RootPath` or `ModelStorage__RootPath`. The default development path is `backend/artifacts/models`. Container deployment uses `/data/models` on a shared volume.
+
 ## Persistence
 
 `ModelRun` stores model type, version, initialization timestamps, training dataset size, configuration JSON, artifact location, and processing status.
 
 `AnomalyEvent` stores endpoint ID, detection time, metric name, observed value, detection score, severity, and model version. The unique constraint on endpoint, observation time, metric, and detection source prevents duplicate events.
+
+Versioned artifact names:
+
+- `response-time/{endpointId}/v{version}/model.zip`
+- `response-time/{endpointId}/v{version}/state.zip`
+- `traffic-forecast/{endpointId}/v{version}/model.zip`
+
+The artifact store resolves those relative names under the configured root and rejects paths that escape that root.
 
 Public APIs return model metadata only. They never return internal artifact paths.
 
@@ -214,6 +224,7 @@ Default values:
 - Gaps break the regular-spacing assumption. PulseWatch splits the series and does not invent values.
 - Evaluation uses a chronological holdout. Observations are never shuffled.
 - MAPE is reported only when every holdout actual is non-zero.
+- Runtime forecast reads currently come from stored SQL rows. Reloading a saved artifact and scoring it again is covered by tests.
 
 ### Persistence
 
@@ -240,4 +251,4 @@ Artifact files use versioned relative names such as `traffic-forecast/{endpointI
 
 ## Current status
 
-Response-time SSA spike detection, traffic SSA forecasting, and background model management are implemented. Traffic anomaly detection is a later module.
+Response-time SSA spike detection, traffic SSA forecasting, and background model management are implemented. Traffic anomaly detection is a later enhancement.

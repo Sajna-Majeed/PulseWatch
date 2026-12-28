@@ -10,7 +10,6 @@ namespace PulseWatch.Application.Services;
 public sealed class TelemetryCollectionService : ITelemetryCollectionService
 {
     private readonly IMonitoredEndpointRepository _endpoints;
-    private readonly IMetricBucketRepository _buckets;
     private readonly ITelemetrySimulator _simulator;
     private readonly ITelemetryIngestionService _ingestion;
     private readonly TelemetrySimulationOptions _options;
@@ -18,14 +17,12 @@ public sealed class TelemetryCollectionService : ITelemetryCollectionService
 
     public TelemetryCollectionService(
         IMonitoredEndpointRepository endpoints,
-        IMetricBucketRepository buckets,
         ITelemetrySimulator simulator,
         ITelemetryIngestionService ingestion,
         IOptions<TelemetrySimulationOptions> options,
         ILogger<TelemetryCollectionService> logger)
     {
         _endpoints = endpoints;
-        _buckets = buckets;
         _simulator = simulator;
         _ingestion = ingestion;
         _options = options.Value;
@@ -61,22 +58,8 @@ public sealed class TelemetryCollectionService : ITelemetryCollectionService
 
     private async Task<int> CollectEndpointAsync(Guid endpointId, DateTime currentBucket, CancellationToken cancellationToken)
     {
-        var latest = await _buckets.GetLatestBucketTimeAsync(endpointId, cancellationToken);
-        var start = latest is null
-            ? currentBucket
-            : latest.Value.AddMinutes(1);
-
         var maxCatchUp = Math.Max(0, _options.MaxCatchUpMinutes);
-        var earliestAllowed = currentBucket.AddMinutes(-maxCatchUp);
-        if (start < earliestAllowed)
-        {
-            start = earliestAllowed;
-        }
-
-        if (start > currentBucket)
-        {
-            return 0;
-        }
+        var start = currentBucket.AddMinutes(-maxCatchUp);
 
         var inserted = 0;
         for (var bucketTime = start; bucketTime <= currentBucket; bucketTime = bucketTime.AddMinutes(1))

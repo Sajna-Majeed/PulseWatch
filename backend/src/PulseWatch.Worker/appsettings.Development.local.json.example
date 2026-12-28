@@ -1,0 +1,5 @@
+{
+  "ConnectionStrings": {
+    "PulseWatch": "Server=.\\SQLEXPRESS;Database=PulseWatch;User Id=sa;Password=ReplaceWithYourLocalPassword;TrustServerCertificate=True;Encrypt=True;"
+  }
+}

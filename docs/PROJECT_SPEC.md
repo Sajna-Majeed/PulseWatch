@@ -19,11 +19,12 @@ Those rules can miss unusual behaviour that remains below a fixed threshold. Pul
 1. Monitor multiple API endpoints.
 2. Collect and aggregate API performance metrics.
 3. Store historical telemetry in SQL Server.
-4. Detect response-time and traffic anomalies using ML.NET.
+4. Detect response-time anomalies using ML.NET.
 5. Forecast future API traffic using ML.NET SSA forecasting.
 6. Present monitoring information through an Angular dashboard.
 7. Maintain model versions and evaluation information.
 8. Provide a clean, maintainable, and testable software architecture.
+9. Remain demonstrable as a portfolio application with documented setup and deployment.
 
 ## Technology stack
 
@@ -46,7 +47,7 @@ Those rules can miss unusual behaviour that remains below a fixed threshold. Pul
 - Microsoft.ML
 - Microsoft.ML.TimeSeries
 - SSA-based time-series forecasting
-- SSA-based spike and change-point detection
+- SSA-based spike detection
 - Model evaluation and persistence
 
 ### Frontend
@@ -62,17 +63,18 @@ Those rules can miss unusual behaviour that remains below a fixed threshold. Pul
 
 - xUnit
 - Unit, integration, and ML behaviour tests
+- Angular unit tests
 
 ## Product modules
 
-| Module | Purpose |
-| --- | --- |
-| A. Endpoint management | Register, edit, enable, disable, and remove monitored APIs |
-| B. Telemetry collection | Persist one-minute metric buckets from a configurable simulator |
-| C. Anomaly detection | SSA spike detection for response time and traffic |
-| D. Traffic forecasting | 30-minute request-volume forecasts at one-minute intervals |
-| E. Dashboard and analytics | Health summary, history, anomalies, and forecasts |
-| F. Model management | Training history, evaluation metrics, and active model status |
+| Module | Purpose | Status |
+| --- | --- | --- |
+| A. Endpoint management | Register, edit, enable, disable, and remove monitored APIs | Implemented |
+| B. Telemetry collection | Persist one-minute metric buckets from a configurable simulator | Implemented |
+| C. Anomaly detection | SSA spike detection for response time | Response-time detection implemented |
+| D. Traffic forecasting | 30-minute request-volume forecasts at one-minute intervals | Implemented |
+| E. Dashboard and analytics | Health summary, history, anomalies, and forecasts | Implemented |
+| F. Model management | Training history, evaluation metrics, and active model status | Implemented |
 
 ## MVP scope
 
@@ -84,10 +86,28 @@ Those rules can miss unusual behaviour that remains below a fixed threshold. Pul
 6. ML.NET traffic forecasting
 7. Dashboard visualizations
 8. Model training and evaluation history
-9. Testing and documentation
+9. Testing, documentation, and demonstrable deployment
 
-Real HTTP probing, authentication, notifications, and distributed tracing are secondary enhancements.
+## Out of scope for the MVP
+
+- Authentication and authorization
+- Live HTTP probing of registered URLs
+- Traffic anomaly detection
+- Notifications and distributed tracing
+- Multi-tenant hosting
+
+## Demo dataset
+
+Development seed data registers three endpoints:
+
+- Payments API
+- Orders API
+- Inventory API
+
+The worker then generates deterministic simulated telemetry for active endpoints. Dashboard values come from stored metrics, model predictions, and detected anomalies.
 
 ## Current status
 
-Endpoint management, telemetry, anomaly detection, forecasting, model management, metrics retrieval, and the Angular dashboard with live API data are in place.
+Endpoint management, telemetry, response-time anomaly detection, forecasting, model management, metrics retrieval, the Angular dashboard, and portfolio deployment configuration are in place.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md), [DEPLOYMENT.md](DEPLOYMENT.md), and [QUALITY_REVIEW.md](QUALITY_REVIEW.md).

@@ -14,7 +14,19 @@ function Invoke-SqlFile([string]$Path) {
         & sqlcmd -S $Server -E -b -i $Path
     }
     else {
-        & sqlcmd -S $Server -U $User -P $Password -b -i $Path
+        $previousPassword = $env:SQLCMDPASSWORD
+        $env:SQLCMDPASSWORD = $Password
+        try {
+            & sqlcmd -S $Server -U $User -b -i $Path
+        }
+        finally {
+            if ($null -eq $previousPassword) {
+                Remove-Item Env:SQLCMDPASSWORD -ErrorAction SilentlyContinue
+            }
+            else {
+                $env:SQLCMDPASSWORD = $previousPassword
+            }
+        }
     }
 
     if ($LASTEXITCODE -ne 0) {
