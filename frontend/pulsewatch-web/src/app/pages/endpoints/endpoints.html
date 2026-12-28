@@ -1,0 +1,65 @@
+<app-page-header
+  eyebrow="Inventory"
+  title="Monitored endpoints"
+  description="Register APIs, edit their details, and enable or disable monitoring."
+>
+  <button mat-flat-button type="button" (click)="openCreate()">Add endpoint</button>
+</app-page-header>
+
+<div class="filter-row">
+  <mat-form-field appearance="outline">
+    <mat-label>Search</mat-label>
+    <input matInput [ngModel]="search()" (ngModelChange)="search.set($event)" (keyup.enter)="page.set(1); reload()" />
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Status</mat-label>
+    <mat-select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); page.set(1); reload()">
+      <mat-option value="all">All</mat-option>
+      <mat-option value="active">Active</mat-option>
+      <mat-option value="inactive">Inactive</mat-option>
+    </mat-select>
+  </mat-form-field>
+  <button mat-stroked-button type="button" (click)="page.set(1); reload()">Apply</button>
+</div>
+
+@if (loading() || error()) {
+  <app-state-panel [loading]="loading()" [error]="error()" loadingText="Loading endpoints…">
+    <button mat-stroked-button type="button" (click)="reload()">Try again</button>
+  </app-state-panel>
+} @else if (endpoints().length === 0) {
+  <app-state-panel [empty]="true" emptyTitle="No endpoints" emptyText="Add an API to start collecting telemetry." />
+} @else {
+  <section class="table-card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>URL</th>
+            <th>Method</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (endpoint of endpoints(); track endpoint.id) {
+            <tr>
+              <td><a [routerLink]="['/endpoints', endpoint.id]">{{ endpoint.name }}</a></td>
+              <td>{{ endpoint.baseUrl }}</td>
+              <td>{{ endpoint.httpMethod }}</td>
+              <td><app-status-chip [label]="endpoint.isActive ? 'Active' : 'Inactive'" /></td>
+              <td class="toolbar-row">
+                <button mat-button type="button" (click)="openEdit(endpoint)">Edit</button>
+                <button mat-button type="button" (click)="toggle(endpoint)">
+                  {{ endpoint.isActive ? 'Disable' : 'Enable' }}
+                </button>
+                <button mat-button type="button" (click)="remove(endpoint)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">{{ totalCount() }} endpoints</p>
+  </section>
+}

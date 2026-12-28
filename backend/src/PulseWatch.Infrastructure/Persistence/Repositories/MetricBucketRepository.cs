@@ -134,6 +134,75 @@ public sealed class MetricBucketRepository : IMetricBucketRepository
         return rows.AsList();
     }
 
+    public async Task<MetricAggregate> GetAggregateAsync(
+        Guid? endpointId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT
+                ISNULL(SUM(CAST(RequestCount AS bigint)), 0) AS TotalRequests,
+                CASE
+                    WHEN ISNULL(SUM(RequestCount), 0) = 0 THEN 0
+                    ELSE SUM(CAST(AvgResponseMs AS float) * RequestCount) / SUM(RequestCount)
+                END AS AverageResponseMs,
+                CASE
+                    WHEN ISNULL(SUM(RequestCount), 0) = 0 THEN 0
+                    ELSE 100.0 * SUM(ErrorCount) / SUM(RequestCount)
+                END AS ErrorPercentage
+            FROM dbo.MetricBucket
+            WHERE BucketTime >= @FromUtc
+              AND BucketTime < @ToUtc
+              AND (@EndpointId IS NULL OR EndpointId = @EndpointId)
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        return await lease.Connection.QuerySingleAsync<MetricAggregate>(
+            new CommandDefinition(
+                sql,
+                new { EndpointId = endpointId, FromUtc = fromUtc, ToUtc = toUtc },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+    }
+
+    public async Task<IReadOnlyList<MetricHistoryPoint>> ListHistoryAsync(
+        Guid? endpointId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT
+                BucketTime,
+                SUM(RequestCount) AS RequestCount,
+                SUM(ErrorCount) AS ErrorCount,
+                CASE
+                    WHEN SUM(RequestCount) = 0 THEN 0
+                    ELSE SUM(CAST(AvgResponseMs AS float) * RequestCount) / SUM(RequestCount)
+                END AS AvgResponseMs,
+                CASE
+                    WHEN SUM(RequestCount) = 0 THEN 0
+                    ELSE 100.0 * SUM(ErrorCount) / SUM(RequestCount)
+                END AS ErrorRate
+            FROM dbo.MetricBucket
+            WHERE BucketTime >= @FromUtc
+              AND BucketTime < @ToUtc
+              AND (@EndpointId IS NULL OR EndpointId = @EndpointId)
+            GROUP BY BucketTime
+            ORDER BY BucketTime
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var rows = await lease.Connection.QueryAsync<MetricHistoryPoint>(
+            new CommandDefinition(
+                sql,
+                new { EndpointId = endpointId, FromUtc = fromUtc, ToUtc = toUtc },
+                lease.Transaction,
+                cancellationToken: cancellationToken));
+        return rows.AsList();
+    }
+
     public async Task<DateTime?> GetLatestBucketTimeAsync(Guid endpointId, CancellationToken cancellationToken = default)
     {
         const string sql = """

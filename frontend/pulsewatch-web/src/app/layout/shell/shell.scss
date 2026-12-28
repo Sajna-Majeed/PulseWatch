@@ -46,6 +46,16 @@
   background: #10192b;
   color: #e8eef7;
   border-bottom: 1px solid rgba(125, 211, 252, 0.12);
+  gap: 12px;
+}
+
+.shell__spacer {
+  flex: 1;
+}
+
+.shell__checked {
+  color: #8aa0b8;
+  font-size: 0.8rem;
 }
 
 .shell__content {

@@ -78,3 +78,10 @@ Initialization was already present. This pass inspected the environment, confirm
 - Kept one active model per endpoint and model type, and blocked incomplete or failed runs from activation.
 - Stored artifacts under versioned filenames and kept those paths out of public responses.
 - Added lifecycle and failure tests.
+
+## 2026-12-28 — PROMPT 07 Angular frontend
+
+- Added historical metrics query APIs used by the dashboard and forecast charts.
+- Built the Angular 21 monitoring workspace with dashboard, endpoints, anomalies, forecasts, and model management pages.
+- Used typed services, reactive forms, reusable cards and tables, and environment-based API configuration.
+- Charts distinguish actual request counts from predicted traffic.

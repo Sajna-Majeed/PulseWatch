@@ -186,6 +186,21 @@ public sealed class MonitoredEndpointRepository : IMonitoredEndpointRepository
             new CommandDefinition(sql, endpoint, lease.Transaction, cancellationToken: cancellationToken));
     }
 
+    public async Task<(int TotalCount, int ActiveCount)> CountAsync(CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT
+                COUNT(1) AS TotalCount,
+                ISNULL(SUM(CASE WHEN IsActive = 1 THEN 1 ELSE 0 END), 0) AS ActiveCount
+            FROM dbo.MonitoredEndpoint
+            """;
+
+        await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
+        var counts = await lease.Connection.QuerySingleAsync<EndpointCounts>(
+            new CommandDefinition(sql, transaction: lease.Transaction, cancellationToken: cancellationToken));
+        return (counts.TotalCount, counts.ActiveCount);
+    }
+
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         const string sql = "DELETE FROM dbo.MonitoredEndpoint WHERE Id = @Id";
@@ -193,5 +208,11 @@ public sealed class MonitoredEndpointRepository : IMonitoredEndpointRepository
         await using var lease = await _connectionFactory.OpenAsync(cancellationToken);
         await lease.Connection.ExecuteAsync(
             new CommandDefinition(sql, new { Id = id }, lease.Transaction, cancellationToken: cancellationToken));
+    }
+
+    private sealed class EndpointCounts
+    {
+        public int TotalCount { get; set; }
+        public int ActiveCount { get; set; }
     }
 }

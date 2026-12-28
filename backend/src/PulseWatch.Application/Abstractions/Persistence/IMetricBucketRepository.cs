@@ -20,4 +20,18 @@ public interface IMetricBucketRepository
         DateTime fromUtc,
         DateTime toUtc,
         CancellationToken cancellationToken = default);
+
+    Task<MetricAggregate> GetAggregateAsync(
+        Guid? endpointId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new MetricAggregate());
+
+    Task<IReadOnlyList<MetricHistoryPoint>> ListHistoryAsync(
+        Guid? endpointId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<MetricHistoryPoint>>([]);
 }

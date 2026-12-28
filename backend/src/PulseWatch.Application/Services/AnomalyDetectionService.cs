@@ -231,19 +231,38 @@ public sealed class AnomalyDetectionService : IAnomalyDetectionService
             modelRun.Status = ModelRunStatuses.Failed;
             modelRun.TrainingCompletedAt = DateTime.UtcNow;
             modelRun.IsActive = false;
-            modelRun.EvaluationMetrics = JsonSerializer.Serialize(new { error = ex.Message });
+            modelRun.EvaluationMetrics = JsonSerializer.Serialize(new
+            {
+                error = ex is ApplicationExceptionBase application && application.Errors.Count > 0
+                    ? string.Join(" ", application.Errors)
+                    : ex.Message
+            });
             await _modelRuns.UpdateAsync(modelRun, cancellationToken);
             _logger.LogError(ex, "Response-time detection failed for endpoint {EndpointId}", endpoint.Id);
             throw;
         }
     }
 
-    public async Task<IReadOnlyList<AnomalyEventDto>> ListRecentAsync(
+    public Task<IReadOnlyList<AnomalyEventDto>> ListRecentAsync(
         Guid? endpointId,
         int take,
+        CancellationToken cancellationToken = default) =>
+        ListAsync(new AnomalyListQuery { EndpointId = endpointId, Take = take }, cancellationToken);
+
+    public async Task<IReadOnlyList<AnomalyEventDto>> ListAsync(
+        AnomalyListQuery query,
         CancellationToken cancellationToken = default)
     {
-        var rows = await _anomalies.ListRecentAsync(endpointId, Math.Clamp(take, 1, 200), cancellationToken);
+        var take = Math.Clamp(query.Take <= 0 ? 50 : query.Take, 1, 200);
+        var rows = await _anomalies.ListAsync(
+            query.EndpointId,
+            string.IsNullOrWhiteSpace(query.Metric) ? null : query.Metric.Trim(),
+            string.IsNullOrWhiteSpace(query.Severity) ? null : query.Severity.Trim(),
+            query.FromUtc?.ToUniversalTime(),
+            query.ToUtc?.ToUniversalTime(),
+            take,
+            cancellationToken);
+
         return rows.Select(row => new AnomalyEventDto
         {
             Id = row.Id,

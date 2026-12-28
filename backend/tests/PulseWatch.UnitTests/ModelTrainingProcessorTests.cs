@@ -209,6 +209,9 @@ public sealed class ModelTrainingProcessorTests
 
         public Task<IReadOnlyList<AnomalyEventDto>> ListRecentAsync(Guid? endpointId, int take, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyList<AnomalyEventDto>> ListAsync(AnomalyListQuery query, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeArtifactStore : IModelArtifactStore

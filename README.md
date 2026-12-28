@@ -95,6 +95,6 @@ Dashboard: [http://localhost:4200](http://localhost:4200)
 
 ## Current status
 
-The solution structure, configuration, schema, persistence layer, health API, endpoint management APIs, telemetry simulation, response-time SSA spike detection, traffic SSA forecasting, background model management, and dashboard shell are in place. Historical metrics retrieval is the next module.
+The solution structure, configuration, schema, persistence layer, health API, endpoint management APIs, telemetry simulation, response-time SSA spike detection, traffic SSA forecasting, background model management, historical metrics retrieval, and Angular dashboard are in place.
 
 See [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

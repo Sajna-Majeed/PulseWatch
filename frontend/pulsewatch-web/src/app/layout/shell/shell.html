@@ -38,6 +38,13 @@
           </button>
         }
         <span class="shell__toolbar-title">Monitoring workspace</span>
+        <span class="shell__spacer"></span>
+        @if (health(); as status) {
+          <app-status-chip [label]="status.status" />
+          <span class="shell__checked">{{ status.timestampUtc | date: 'shortTime' : 'UTC' }} UTC</span>
+        } @else {
+          <app-status-chip label="API offline" />
+        }
       </mat-toolbar>
 
       <main class="shell__content">

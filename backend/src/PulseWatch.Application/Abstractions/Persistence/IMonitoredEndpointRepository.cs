@@ -19,4 +19,10 @@ public interface IMonitoredEndpointRepository
     Task InsertAsync(MonitoredEndpoint endpoint, CancellationToken cancellationToken = default);
     Task UpdateAsync(MonitoredEndpoint endpoint, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    async Task<(int TotalCount, int ActiveCount)> CountAsync(CancellationToken cancellationToken = default)
+    {
+        var rows = await ListAsync(cancellationToken);
+        return (rows.Count, rows.Count(item => item.IsActive));
+    }
 }

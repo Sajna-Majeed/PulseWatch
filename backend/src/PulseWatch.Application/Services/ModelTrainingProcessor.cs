@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PulseWatch.Application.Abstractions;
 using PulseWatch.Application.Abstractions.Persistence;
+using PulseWatch.Application.Common.Exceptions;
 using PulseWatch.Domain.Enums;
 using PulseWatch.Domain.Models;
 
@@ -77,10 +78,15 @@ public sealed class ModelTrainingProcessor : IModelTrainingProcessor
             job.Status = ModelRunStatuses.Failed;
             job.IsActive = false;
             job.TrainingCompletedAt = DateTime.UtcNow;
-            job.EvaluationMetrics = JsonSerializer.Serialize(new { error = ex.Message });
+            job.EvaluationMetrics = JsonSerializer.Serialize(new { error = ReadFailureReason(ex) });
             await _modelRuns.UpdateAsync(job, cancellationToken);
             _logger.LogError(ex, "Training job {JobId} failed.", job.Id);
             return true;
         }
     }
+
+    private static string ReadFailureReason(Exception ex) =>
+        ex is ApplicationExceptionBase application && application.Errors.Count > 0
+            ? string.Join(" ", application.Errors)
+            : ex.Message;
 }

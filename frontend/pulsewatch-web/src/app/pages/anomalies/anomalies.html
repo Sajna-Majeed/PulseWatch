@@ -1,0 +1,79 @@
+<app-page-header
+  eyebrow="Detection"
+  title="Anomaly history"
+  description="SSA response-time spikes recorded by PulseWatch. Scores are not failure probabilities."
+/>
+
+<form class="filter-row" [formGroup]="filters" (ngSubmit)="reload()">
+  <mat-form-field appearance="outline">
+    <mat-label>Endpoint</mat-label>
+    <mat-select formControlName="endpointId">
+      <mat-option value="">All endpoints</mat-option>
+      @for (endpoint of endpoints(); track endpoint.id) {
+        <mat-option [value]="endpoint.id">{{ endpoint.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Metric</mat-label>
+    <mat-select formControlName="metric">
+      <mat-option value="">All metrics</mat-option>
+      @for (metric of metrics; track metric) {
+        <mat-option [value]="metric">{{ metric }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Severity</mat-label>
+    <mat-select formControlName="severity">
+      <mat-option value="">All severities</mat-option>
+      @for (severity of severities; track severity) {
+        <mat-option [value]="severity">{{ severity }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>From</mat-label>
+    <input matInput type="datetime-local" formControlName="fromUtc" />
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>To</mat-label>
+    <input matInput type="datetime-local" formControlName="toUtc" />
+  </mat-form-field>
+  <button mat-stroked-button type="submit">Filter</button>
+</form>
+
+@if (loading() || error()) {
+  <app-state-panel [loading]="loading()" [error]="error()" loadingText="Loading anomalies…" />
+} @else if (anomalies().length === 0) {
+  <app-state-panel [empty]="true" emptyTitle="No anomalies" emptyText="No events match the current filters." />
+} @else {
+  <section class="table-card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Endpoint</th>
+            <th>Detection time</th>
+            <th>Metric</th>
+            <th>Observed value</th>
+            <th>Anomaly score</th>
+            <th>Severity</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (anomaly of anomalies(); track anomaly.id) {
+            <tr>
+              <td>{{ endpointName(anomaly.endpointId) }}</td>
+              <td>{{ formatUtc(anomaly.detectedAt) }}</td>
+              <td>{{ anomaly.metricName }}</td>
+              <td>{{ anomaly.observedValue }}</td>
+              <td>{{ anomaly.anomalyScore }}</td>
+              <td><app-status-chip [label]="anomaly.severity || 'Unknown'" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

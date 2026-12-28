@@ -90,4 +90,4 @@ Real HTTP probing, authentication, notifications, and distributed tracing are se
 
 ## Current status
 
-Foundational solution structure, configuration, schema, and application shells are in place. Product modules will be implemented incrementally.
+Endpoint management, telemetry, anomaly detection, forecasting, model management, metrics retrieval, and the Angular dashboard are in place.

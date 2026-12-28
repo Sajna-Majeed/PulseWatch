@@ -1,14 +1,13 @@
-import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { ApiResponse, HealthStatus } from '../models/api-response';
+import { HealthStatus } from '../models/api-response';
+import { ApiClient } from './api-client';
 
 @Injectable({ providedIn: 'root' })
 export class HealthService {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ApiClient);
 
-  getStatus(): Observable<ApiResponse<HealthStatus>> {
-    return this.http.get<ApiResponse<HealthStatus>>(`${environment.apiBaseUrl}/api/health`);
+  getStatus(): Observable<HealthStatus> {
+    return this.api.get<HealthStatus>('/api/health');
   }
 }

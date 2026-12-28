@@ -27,6 +27,7 @@ public static class DependencyInjection
 
         services.AddScoped<IHealthService, HealthService>();
         services.AddScoped<IEndpointService, EndpointService>();
+        services.AddScoped<IMetricQueryService, MetricQueryService>();
         services.AddScoped<IAnomalyDetectionService, AnomalyDetectionService>();
         services.AddScoped<ITrafficForecastService, TrafficForecastService>();
         services.AddScoped<IModelManagementService, ModelManagementService>();

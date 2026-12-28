@@ -1,5 +1,6 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,11 +8,15 @@ import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { catchError, map, of, startWith } from 'rxjs';
+import { HealthService } from '../../core/services/health.service';
+import { StatusChip } from '../../shared/status-chip/status-chip';
 
 @Component({
   selector: 'app-shell',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DatePipe,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -19,13 +24,15 @@ import { map } from 'rxjs';
     MatSidenavModule,
     MatListModule,
     MatIconModule,
-    MatButtonModule
+    MatButtonModule,
+    StatusChip
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss'
 })
 export class Shell {
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly healthService = inject(HealthService);
 
   protected readonly isHandset = toSignal(
     this.breakpoints.observe([Breakpoints.Handset, Breakpoints.TabletPortrait]).pipe(
@@ -34,8 +41,16 @@ export class Shell {
     { initialValue: false }
   );
 
+  protected readonly health = toSignal(
+    this.healthService.getStatus().pipe(
+      catchError(() => of(null)),
+      startWith(null)
+    ),
+    { initialValue: null }
+  );
+
   protected readonly navItems = [
-    { path: '/', label: 'Overview', icon: 'monitor_heart' },
+    { path: '/', label: 'Dashboard', icon: 'monitor_heart' },
     { path: '/endpoints', label: 'Endpoints', icon: 'hub' },
     { path: '/anomalies', label: 'Anomalies', icon: 'crisis_alert' },
     { path: '/forecasts', label: 'Forecasts', icon: 'timeline' },

@@ -206,7 +206,12 @@ public sealed class TrafficForecastService : ITrafficForecastService
             modelRun.Status = ModelRunStatuses.Failed;
             modelRun.TrainingCompletedAt = DateTime.UtcNow;
             modelRun.IsActive = false;
-            modelRun.EvaluationMetrics = JsonSerializer.Serialize(new { error = ex.Message });
+            modelRun.EvaluationMetrics = JsonSerializer.Serialize(new
+            {
+                error = ex is PulseWatch.Application.Common.Exceptions.ApplicationExceptionBase application && application.Errors.Count > 0
+                    ? string.Join(" ", application.Errors)
+                    : ex.Message
+            });
             await _modelRuns.UpdateAsync(modelRun, cancellationToken);
             _logger.LogError(ex, "Traffic forecasting failed for endpoint {EndpointId}", endpoint.Id);
             throw;

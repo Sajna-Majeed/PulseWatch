@@ -71,7 +71,7 @@ Telemetry is collected by the worker through `ITelemetryIngestionService`.
 
 | Method | Route | Success |
 | --- | --- | --- |
-| GET | `/api/anomalies?endpointId=&take=50` | 200 OK |
+| GET | `/api/anomalies?endpointId=&metric=&severity=&fromUtc=&toUtc=&take=50` | 200 OK |
 | POST | `/api/anomalies/detect/{endpointId}` | 200 OK |
 
 `POST /api/anomalies/detect/{endpointId}` loads historical average response times, runs SSA spike detection, persists the model artifact and checkpoint, and stores new anomaly events. The response includes model metadata and counts. It does not include the model file path.
@@ -111,7 +111,14 @@ Apply `database/migrations/002_prompt04_anomaly_model_version.sql` before using 
 
 `modelType` is `ResponseTimeAnomaly` or `TrafficForecast`. The request creates a pending model version and returns immediately. A background processor claims the job, trains it, and activates it only after the versioned artifact can be loaded. Failed or incomplete jobs stay inactive, so the previous active model remains in use. Responses include version, status, timestamps, dataset size, and evaluation data. They omit artifact paths.
 
-Metric query routes will be added with their module.
+### Metrics
+
+| Method | Route | Success |
+| --- | --- | --- |
+| GET | `/api/metrics/summary?endpointId=&fromUtc=&toUtc=` | 200 OK |
+| GET | `/api/metrics/history?endpointId=&fromUtc=&toUtc=` | 200 OK |
+
+Summary returns total endpoints, active endpoints, total requests, average response time, error percentage, and anomaly count. History returns one-minute request counts, average response time, and error rate. If `endpointId` is omitted, history is aggregated across endpoints. The default window is the last 6 hours, and a requested range cannot exceed 7 days.
 
 ## Telemetry simulation
 

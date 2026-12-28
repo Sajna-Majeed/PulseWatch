@@ -1,0 +1,88 @@
+<app-page-header
+  eyebrow="Lifecycle"
+  title="Model management"
+  description="Review versions, evaluation metrics, and start background training jobs."
+/>
+
+<form class="filter-row" [formGroup]="trainForm" (ngSubmit)="train()">
+  <mat-form-field appearance="outline">
+    <mat-label>Endpoint</mat-label>
+    <mat-select formControlName="endpointId">
+      @for (endpoint of endpoints(); track endpoint.id) {
+        <mat-option [value]="endpoint.id">{{ endpoint.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Model type</mat-label>
+    <mat-select formControlName="modelType">
+      @for (type of modelTypes; track type) {
+        <mat-option [value]="type">{{ type }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <button mat-flat-button type="submit" [disabled]="training()">
+    {{ training() ? 'Training…' : 'Start training' }}
+  </button>
+</form>
+
+@if (jobStatus()) {
+  <p class="muted">Job progress: {{ jobStatus() }}</p>
+}
+
+@if (error()) {
+  <app-state-panel [error]="error()" />
+}
+
+@if (loading()) {
+  <app-state-panel [loading]="true" loadingText="Loading models…" />
+} @else if (models().length === 0) {
+  <app-state-panel [empty]="true" emptyTitle="No models" emptyText="Start a training job to create the first version." />
+} @else {
+  <section class="table-card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Endpoint</th>
+            <th>Model type</th>
+            <th>Version</th>
+            <th>Training date</th>
+            <th>Status</th>
+            <th>Active</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (model of models(); track model.id) {
+            <tr>
+              <td>{{ endpointName(model.endpointId) }}</td>
+              <td>{{ model.modelType }}</td>
+              <td>{{ model.modelVersion }}</td>
+              <td>{{ formatUtc(model.trainingCompletedAt || model.trainingStartedAt) }}</td>
+              <td><app-status-chip [label]="model.status" /></td>
+              <td>{{ model.isActive ? 'Yes' : 'No' }}</td>
+              <td><button mat-button type="button" (click)="view(model)">Details</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (selected(); as model) {
+  <section class="panel">
+    <h2>Model details</h2>
+    <p>Type {{ model.modelType }}, version {{ model.modelVersion }}</p>
+    <p>Training records: {{ model.trainingRecordCount ?? '—' }}</p>
+    <p>Started {{ formatUtc(model.trainingStartedAt) }}</p>
+    <p>Completed {{ formatUtc(model.trainingCompletedAt) }}</p>
+    @if (model.failureReason) {
+      <p>{{ model.failureReason }}</p>
+    }
+    @if (evaluation(); as result) {
+      <p>{{ evaluationSummary(result.evaluationJson) }}</p>
+    }
+  </section>
+}

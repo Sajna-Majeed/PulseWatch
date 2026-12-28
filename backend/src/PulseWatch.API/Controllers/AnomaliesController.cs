@@ -19,11 +19,10 @@ public sealed class AnomaliesController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<AnomalyEventDto>>), StatusCodes.Status200OK)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<AnomalyEventDto>>>> List(
-        [FromQuery] Guid? endpointId,
-        [FromQuery] int take = 50,
+        [FromQuery] AnomalyListQuery query,
         CancellationToken cancellationToken = default)
     {
-        var rows = await _anomalyDetectionService.ListRecentAsync(endpointId, take, cancellationToken);
+        var rows = await _anomalyDetectionService.ListAsync(query, cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<AnomalyEventDto>>.Ok(rows));
     }
 

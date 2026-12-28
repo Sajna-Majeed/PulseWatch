@@ -1,0 +1,99 @@
+<a routerLink="/endpoints" class="muted">Back to endpoints</a>
+
+@if (loading() || error() || !endpoint()) {
+  <app-state-panel
+    [loading]="loading()"
+    [error]="error()"
+    [empty]="!loading() && !error() && !endpoint()"
+    loadingText="Loading endpoint details…"
+  />
+} @else if (endpoint(); as item) {
+  <app-page-header eyebrow="Endpoint" [title]="item.name" [description]="item.baseUrl">
+    <app-status-chip [label]="item.isActive ? 'Active' : 'Inactive'" />
+    <button mat-stroked-button type="button" (click)="toggle()">
+      {{ item.isActive ? 'Disable monitoring' : 'Enable monitoring' }}
+    </button>
+  </app-page-header>
+
+  <section class="panel">
+    <p><strong>Method:</strong> {{ item.httpMethod }}</p>
+    <p><strong>Description:</strong> {{ item.description || '—' }}</p>
+    <p class="muted">Updated {{ formatUtc(item.updatedAt) }}</p>
+  </section>
+
+  @if (summary(); as stats) {
+    <div class="stat-grid">
+      <app-stat-card label="Requests" [value]="stats.totalRequests" />
+      <app-stat-card label="Average response" [value]="stats.averageResponseMs + ' ms'" />
+      <app-stat-card label="Error percentage" [value]="stats.errorPercentage + '%'" />
+      <app-stat-card label="Anomalies" [value]="stats.anomalyCount" />
+    </div>
+  }
+
+  <div class="chart-grid">
+    <app-trend-chart title="Response time" [labels]="responseChart().labels" [datasets]="responseChart().datasets" />
+    <app-trend-chart title="Request volume" [labels]="volumeChart().labels" [datasets]="volumeChart().datasets" />
+  </div>
+
+  <section class="table-card">
+    <h2>Recent anomalies</h2>
+    @if (anomalies().length === 0) {
+      <p class="muted">No anomalies recorded for this endpoint.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Detected</th>
+              <th>Metric</th>
+              <th>Value</th>
+              <th>Score</th>
+              <th>Severity</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (anomaly of anomalies(); track anomaly.id) {
+              <tr>
+                <td>{{ formatUtc(anomaly.detectedAt) }}</td>
+                <td>{{ anomaly.metricName }}</td>
+                <td>{{ anomaly.observedValue }}</td>
+                <td>{{ anomaly.anomalyScore }}</td>
+                <td><app-status-chip [label]="anomaly.severity || 'Unknown'" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="table-card">
+    <h2>Models</h2>
+    @if (models().length === 0) {
+      <p class="muted">No model versions yet.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Version</th>
+              <th>Status</th>
+              <th>Active</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (model of models(); track model.id) {
+              <tr>
+                <td>{{ model.modelType }}</td>
+                <td>{{ model.modelVersion }}</td>
+                <td><app-status-chip [label]="model.status" /></td>
+                <td>{{ model.isActive ? 'Yes' : 'No' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

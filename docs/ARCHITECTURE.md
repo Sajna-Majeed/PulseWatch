@@ -57,6 +57,7 @@ API / Worker
 - **Worker** is a separate process for telemetry simulation and background ML training.
 - **SQL Server** stores endpoints, metric buckets, model runs, anomalies, and forecasts.
 - **Angular** consumes the REST API from `http://localhost:4200`.
+- The dashboard reads metrics, anomalies, forecasts, and model history through typed Angular services.
 
 ## Cross-cutting concerns
 
